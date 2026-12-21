@@ -94,15 +94,20 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          IMZA: ${{ secrets.ANDROID_IMZA_SIFRE }}
         run: |
           set -e
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          if [ -n "$IMZA" ] && [ -f imza/marifa.jks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in imza/marifa.jks.enc -out marifa.jks -pass env:IMZA
+            KS_B64=kalici; KS_PASS="$IMZA"; KS_ALIAS=marifa
+          fi
           if [ -z "$KS_B64" ]; then
             echo "::warning::ANDROID_KEYSTORE_B64 sırrı yok. Geçici imza anahtarı üretildi; 'android-imza-anahtari' dosyasını indirip KURULUM-UYGULAMA.md'deki gibi sır olarak ekleyin. Aksi hâlde sonraki sürümler telefonda güncelleme olarak kurulamaz."
             KS_PASS=$(openssl rand -hex 16); KS_ALIAS=marifa
             keytool -genkeypair -v -keystore marifa.jks -alias $KS_ALIAS -keyalg RSA -keysize 4096 -validity 10000 -storepass $KS_PASS -keypass $KS_PASS -dname "CN=MARIFA, O=Asyagmur, C=TR"
             mkdir -p imza && cp marifa.jks imza/ && printf "ANDROID_KEYSTORE_PASS=%s\nANDROID_KEY_ALIAS=%s\nANDROID_KEYSTORE_B64=(marifa.jks dosyasinin base64 hali)\n" "$KS_PASS" "$KS_ALIAS" > imza/OKU.txt
-          else
+          elif [ "$KS_B64" != "kalici" ]; then
             echo "$KS_B64" | base64 -d > marifa.jks
           fi
           $BT/zipalign -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
