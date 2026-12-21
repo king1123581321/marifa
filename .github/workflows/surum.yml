@@ -1,0 +1,146 @@
+# MARİFA sürüm hattı: "v2.1.0" gibi bir etiket gönderildiğinde Windows, macOS ve Android kurulum dosyalarını
+# ve bulut sunucu paketini üretir, GitHub Releases'a koyar. Uygulamalar güncellemeyi buradan alır.
+name: Surum
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: 'Sürüm (ör. v2.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # Kurulum dosyalarının yayımlanacağı depo (herkese açık "marifa-surumler" önerilir; kaynak kod gizli kalır)
+  RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
+  SURUM: ${{ github.event.inputs.surum || github.ref_name }}
+
+jobs:
+  masaustu:
+    name: Masaustu (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/surum.js "${{ env.SURUM }}"
+      - run: node scripts/vendor.js
+      - name: Kurulum dosyasi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then npx electron-builder --win --publish always; else npx electron-builder --mac --publish always; fi
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/surum.js "${{ env.SURUM }}"
+      - run: node scripts/vendor.js
+      - run: node scripts/mobil-hazirla.js
+      - run: npx cap add android
+      - run: node scripts/android-yama.js
+      - run: npx cap sync android
+      - name: Derle
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Imzala
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_B64 sırrı yok. Geçici imza anahtarı üretildi; 'android-imza-anahtari' dosyasını indirip KURULUM-UYGULAMA.md'deki gibi sır olarak ekleyin. Aksi hâlde sonraki sürümler telefonda güncelleme olarak kurulamaz."
+            KS_PASS=$(openssl rand -hex 16); KS_ALIAS=marifa
+            keytool -genkeypair -v -keystore marifa.jks -alias $KS_ALIAS -keyalg RSA -keysize 4096 -validity 10000 -storepass $KS_PASS -keypass $KS_PASS -dname "CN=MARIFA, O=Asyagmur, C=TR"
+            mkdir -p imza && cp marifa.jks imza/ && printf "ANDROID_KEYSTORE_PASS=%s\nANDROID_KEY_ALIAS=%s\nANDROID_KEYSTORE_B64=(marifa.jks dosyasinin base64 hali)\n" "$KS_PASS" "$KS_ALIAS" > imza/OKU.txt
+          else
+            echo "$KS_B64" | base64 -d > marifa.jks
+          fi
+          $BT/zipalign -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks marifa.jks --ks-key-alias $KS_ALIAS --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS --out MARIFA-${SURUM#v}-android.apk aligned.apk
+          $BT/apksigner verify MARIFA-${SURUM#v}-android.apk
+      - name: Gecici imza anahtari (yalnizca sir yoksa)
+        if: ${{ hashFiles('imza/marifa.jks') != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: android-imza-anahtari, path: imza/, retention-days: 3 }
+      - name: Yayina ekle
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release view "$SURUM" -R "$RELEASE_REPO" >/dev/null 2>&1 || gh release create "$SURUM" -R "$RELEASE_REPO" --title "MARİFA ${SURUM#v}" --notes "MARİFA ${SURUM#v}"
+          gh release upload "$SURUM" MARIFA-${SURUM#v}-android.apk -R "$RELEASE_REPO" --clobber
+
+  sunucu:
+    name: Bulut sunucu paketi
+    runs-on: ubuntu-latest
+    needs: [android]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/surum.js "${{ env.SURUM }}"
+      - run: node scripts/vendor.js
+      - name: Paketle
+        run: |
+          mkdir -p paket/public && cp server/*.js server/surum.json server/csp.txt paket/ && cp -r web/. paket/public/ && cp sunucu/guncelle.sh sunucu/sunucu-kur.sh paket/
+          tar -czf marifa-sunucu.tgz -C paket .
+      - name: Yayina ekle
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release view "$SURUM" -R "$RELEASE_REPO" >/dev/null 2>&1 || gh release create "$SURUM" -R "$RELEASE_REPO" --title "MARİFA ${SURUM#v}" --notes "MARİFA ${SURUM#v}"
+          gh release upload "$SURUM" marifa-sunucu.tgz -R "$RELEASE_REPO" --clobber
+
+  ios:
+    name: iPhone / iPad (App Store hesabı varsa)
+    runs-on: macos-latest
+    steps:
+      - name: Apple hesabi kontrolu
+        id: k
+        env: { K: '${{ secrets.APPSTORE_API_KEY_B64 }}' }
+        run: if [ -n "$K" ]; then echo "var=1" >> $GITHUB_OUTPUT; else echo "::notice::Apple Developer bilgileri eklenmediği için iPhone derlemesi atlandı. iPhone'da bulut adresini Safari'den açıp 'Ana Ekrana Ekle' ile kullanabilirsiniz."; fi
+      - uses: actions/checkout@v4
+        if: steps.k.outputs.var == '1'
+      - uses: actions/setup-node@v4
+        if: steps.k.outputs.var == '1'
+        with: { node-version: 22 }
+      - name: Derle ve TestFlight'a gonder
+        if: steps.k.outputs.var == '1'
+        env:
+          KEY_B64: ${{ secrets.APPSTORE_API_KEY_B64 }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -e
+          npm install --no-audit --no-fund
+          node scripts/surum.js "$SURUM"; node scripts/vendor.js; node scripts/mobil-hazirla.js
+          npx cap add ios; npx cap sync ios
+          mkdir -p ~/private_keys; echo "$KEY_B64" | base64 -d > ~/private_keys/AuthKey_$KEY_ID.p8
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -archivePath $RUNNER_TEMP/App.xcarchive \
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic MARKETING_VERSION=${SURUM#v} CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
+            -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_$KEY_ID.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER archive
+          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$TEAM" > $RUNNER_TEMP/export.plist
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/out \
+            -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_$KEY_ID.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER

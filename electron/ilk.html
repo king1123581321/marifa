@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>MARİFA kurulumu</title>
+<style>
+body{font:15px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif;margin:0;padding:32px;background:#F5F5F7;color:#1D1D1F}
+h1{font-size:26px;margin:0 0 6px}p{color:#6e6e73;margin:0 0 20px}
+label.opt{display:block;background:#fff;border:2px solid transparent;border-radius:16px;padding:16px 18px;margin-bottom:12px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+label.opt:has(input:checked){border-color:#0A84FF}label.opt b{display:block;font-size:16px;margin-bottom:2px}label.opt input{margin-right:8px}
+input[type=url]{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid #d2d2d7;font:inherit;margin-top:10px}
+button{width:100%;padding:14px;border:0;border-radius:14px;background:#0A84FF;color:#fff;font:600 16px system-ui;cursor:pointer;margin-top:8px}
+</style></head><body>
+<h1>MARİFA’ya hoş geldiniz</h1><p>Bu bilgisayar nasıl kullanılacak?</p>
+<form id="f">
+<label class="opt"><input type="radio" name="m" value="sunucu" checked><b>Mağaza bilgisayarı</b>Veriler bu bilgisayarda tutulur. Telefonlar Wi-Fi ile buna bağlanır; internet kesilse de satış devam eder. Bulut sunucunuz varsa sonradan bağlanır.</label>
+<label class="opt"><input type="radio" name="m" value="istemci"><b>Ek bilgisayar</b>Bulut sunucunuza ya da mağaza bilgisayarına bağlanır; veriler orada kalır.
+<input type="url" name="u" placeholder="https://… sunucu adresi"></label>
+<button>Başla</button>
+</form>
+<script src="ilk.js"></script>
+</body></html>
