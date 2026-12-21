@@ -5,6 +5,8 @@ name: Surum
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['surum.txt']
   workflow_dispatch:
     inputs:
       surum:
@@ -17,15 +19,28 @@ permissions:
 env:
   # Kurulum dosyalarının yayımlanacağı depo (herkese açık "marifa-surumler" önerilir; kaynak kod gizli kalır)
   RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
-  SURUM: ${{ github.event.inputs.surum || github.ref_name }}
+  SURUM: ${{ needs.hazirla.outputs.surum }}
 
 jobs:
   hazirla:
     name: Surum sayfasi
     runs-on: ubuntu-latest
+    outputs:
+      surum: ${{ steps.s.outputs.surum }}
+    env:
+      SURUM: ''
     steps:
+      - uses: actions/checkout@v4
+      - name: Surum numarasi
+        id: s
+        run: |
+          if [ -n "${{ github.event.inputs.surum }}" ]; then V="${{ github.event.inputs.surum }}";
+          elif [ "${{ github.ref_type }}" = "tag" ]; then V="${{ github.ref_name }}";
+          else V="v$(tr -d ' \r\n' < surum.txt)"; fi
+          echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Gecersiz surum: $V"; exit 1; }
+          echo "surum=$V" >> $GITHUB_OUTPUT
       - name: Release olustur
-        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}' }
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}', SURUM: '${{ steps.s.outputs.surum }}' }
         run: gh release view "$SURUM" -R "$RELEASE_REPO" >/dev/null 2>&1 || gh release create "$SURUM" -R "$RELEASE_REPO" --target "${{ github.sha }}" --title "MARİFA ${SURUM#v}" --notes "MARİFA ${SURUM#v}"
 
   masaustu:
@@ -104,7 +119,7 @@ jobs:
   sunucu:
     name: Bulut sunucu paketi
     runs-on: ubuntu-latest
-    needs: [android]
+    needs: [hazirla, android]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
