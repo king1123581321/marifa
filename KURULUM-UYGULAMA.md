@@ -13,32 +13,15 @@ MARİFA artık kurulabilir bir uygulamadır. Kurulum dosyalarını GitHub sizin 
 
 Programlama dili: **JavaScript (Node.js)** – tek kod hem sunucuda, hem masaüstünde, hem telefonda çalışır; ek kurulum istemez.
 
-## 1. GitHub'ı bir kez hazırlayın (yaklaşık 15 dakika)
+## 1. GitHub (kuruldu)
 
-1. github.com'da ücretsiz hesap açın.
-2. **Gizli** bir depo oluşturun: `marifa` → bu paketin tüm dosyalarını yükleyin (Add file › Upload files; `.github` klasörü de dahil).
-3. **Herkese açık** ikinci bir depo oluşturun: `marifa-surumler` (yalnızca kurulum dosyaları burada durur, kaynak kod gizli kalır; uygulamalar güncellemeyi buradan indirir).
-4. Profil › Settings › Developer settings › **Fine-grained token**: yalnızca `marifa-surumler` deposu için *Contents: Read and write* izni verin, oluşan anahtarı kopyalayın.
-5. `marifa` deposu › Settings › Secrets and variables › Actions:
-   - **Secrets** › `RELEASE_TOKEN` = 4. adımdaki anahtar
-   - **Variables** › `RELEASE_REPO` = `kullaniciadiniz/marifa-surumler`
+Depo: github.com/king1123581321/marifa (açık). Kurulum dosyaları: depo › **Releases**.
+Android imzası: depo › Settings › Secrets and variables › Actions › `ANDROID_IMZA_SIFRE` (kalıcı anahtarın şifresi; anahtar depoda şifreli durur: imza/marifa.jks.enc).
 
-## 2. Sürüm yayınlama
+## 2. Yeni sürüm
 
-`marifa` deposu › **Actions › Surum › Run workflow** › sürüm: `v2.0.0` › Run.
-Yaklaşık 20 dakika sonra `marifa-surumler` › Releases sayfasında şunlar olur:
-
-- `MARİFA-Setup-2.0.0.exe` – Windows
-- `MARİFA-2.0.0-universal.dmg` – Mac
-- `MARIFA-2.0.0-android.apk` – Android
-- `marifa-sunucu.tgz` – bulut sunucusu
-
-Sonraki her sürümde numarayı büyütün (`v2.0.1`, `v2.1.0` …).
-
-### Android imza anahtarı (ilk sürümde bir kez)
-İlk derlemede anahtar yoksa geçici anahtar üretilir ve Actions sayfasında **android-imza-anahtari** dosyası olarak 3 gün durur. İndirin, güvenli yerde saklayın ve şu sırları ekleyin:
-`ANDROID_KEYSTORE_B64` (marifa.jks dosyasının base64 hâli; Windows'ta `certutil -encode marifa.jks x.txt`, başı-sonu satırları silinir), `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`.
-**Bu anahtar kaybolursa telefonlardaki uygulama güncellenemez, silip yeniden kurmak gerekir.**
+`surum.txt` içindeki numarayı büyütüp (ör. 2.0.1) depoya göndermek yeterli; Windows, Mac, Android ve sunucu paketi kendiliğinden üretilir.
+İsterseniz Actions › Surum › Run workflow ile de başlatılabilir.
 
 ## 3. Kurulum
 
