@@ -6,7 +6,7 @@ on:
   push:
     tags: ['v*.*.*']
     branches: [main]
-    paths: ['surum.txt']
+    paths: ['surum.txt', '.github/workflows/surum.yml']
   workflow_dispatch:
     inputs:
       surum:
@@ -19,7 +19,6 @@ permissions:
 env:
   # Kurulum dosyalarının yayımlanacağı depo (herkese açık "marifa-surumler" önerilir; kaynak kod gizli kalır)
   RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
-  SURUM: ${{ needs.hazirla.outputs.surum }}
 
 jobs:
   hazirla:
@@ -46,6 +45,8 @@ jobs:
   masaustu:
     needs: [hazirla]
     name: Masaustu (${{ matrix.os }})
+    env:
+      SURUM: ${{ needs.hazirla.outputs.surum }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +69,8 @@ jobs:
 
   android:
     name: Android
+    env:
+      SURUM: ${{ needs.hazirla.outputs.surum }}
     needs: [hazirla]
     runs-on: ubuntu-latest
     steps:
@@ -118,6 +121,8 @@ jobs:
 
   sunucu:
     name: Bulut sunucu paketi
+    env:
+      SURUM: ${{ needs.hazirla.outputs.surum }}
     runs-on: ubuntu-latest
     needs: [hazirla, android]
     steps:
@@ -138,6 +143,8 @@ jobs:
 
   ios:
     name: iPhone / iPad (App Store hesabı varsa)
+    env:
+      SURUM: ${{ needs.hazirla.outputs.surum }}
     needs: [hazirla]
     runs-on: macos-latest
     steps:
