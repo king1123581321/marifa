@@ -20,7 +20,16 @@ env:
   SURUM: ${{ github.event.inputs.surum || github.ref_name }}
 
 jobs:
+  hazirla:
+    name: Surum sayfasi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release olustur
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}' }
+        run: gh release view "$SURUM" -R "$RELEASE_REPO" >/dev/null 2>&1 || gh release create "$SURUM" -R "$RELEASE_REPO" --target "${{ github.sha }}" --title "MARİFA ${SURUM#v}" --notes "MARİFA ${SURUM#v}"
+
   masaustu:
+    needs: [hazirla]
     name: Masaustu (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -44,6 +53,7 @@ jobs:
 
   android:
     name: Android
+    needs: [hazirla]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +123,7 @@ jobs:
 
   ios:
     name: iPhone / iPad (App Store hesabı varsa)
+    needs: [hazirla]
     runs-on: macos-latest
     steps:
       - name: Apple hesabi kontrolu
