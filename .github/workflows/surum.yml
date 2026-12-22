@@ -58,6 +58,9 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: node scripts/surum.js "${{ env.SURUM }}"
+      - name: Arayuzu derle
+        shell: bash
+        run: python3 scripts/derle.py || python scripts/derle.py
       - run: node scripts/vendor.js
       - name: Kurulum dosyasi
         shell: bash
@@ -85,6 +88,9 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - run: npm install --no-audit --no-fund
       - run: node scripts/surum.js "${{ env.SURUM }}"
+      - name: Arayuzu derle
+        shell: bash
+        run: python3 scripts/derle.py || python scripts/derle.py
       - run: node scripts/vendor.js
       - run: node scripts/mobil-hazirla.js
       - run: npx cap add android
@@ -138,6 +144,9 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node scripts/surum.js "${{ env.SURUM }}"
+      - name: Arayuzu derle
+        shell: bash
+        run: python3 scripts/derle.py || python scripts/derle.py
       - run: node scripts/vendor.js
       - name: Paketle
         run: |
@@ -175,7 +184,7 @@ jobs:
         run: |
           set -e
           npm install --no-audit --no-fund
-          node scripts/surum.js "$SURUM"; node scripts/vendor.js; node scripts/mobil-hazirla.js
+          node scripts/surum.js "$SURUM"; python3 scripts/derle.py; node scripts/vendor.js; node scripts/mobil-hazirla.js
           npx cap add ios; npx cap sync ios
           mkdir -p ~/private_keys; echo "$KEY_B64" | base64 -d > ~/private_keys/AuthKey_$KEY_ID.p8
           cd ios/App

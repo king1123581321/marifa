@@ -1,0 +1,52 @@
+# MARİFA – geliştirme kuralları (Claude Code + Ruflo)
+
+MARİFA; ev tekstili, züccaciye ve bebe giyim mağazası (Arnavutköy/İstanbul) için mağaza yönetim uygulamasıdır.
+Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur biçimde konuş.**
+
+## Yapı
+| Klasör | İçerik |
+|---|---|
+| `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app15.js`, `fb.js` (çok kullanıcılı katman), `*head.html` |
+| `kaynak/yerel/` | Yerel/bulut sunucuya bağlanan katman (`yerel.js`, `yerel-sdk.js`) |
+| `kaynak/firebase/` | Firebase sürümü: `firestore.rules`, `functions/index.js`, vitrin/fiyat sayfaları |
+| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme) |
+| `electron/` | Windows/Mac uygulaması |
+| `scripts/` | `derle.py` (arayüzü derler), `mobil-hazirla.js`, `android-yama.js`, `surum.js`, `vendor.js` |
+| `web/` | **Derleme çıktısı – elle düzenleme.** `python3 scripts/derle.py` üretir |
+| `sunucu/`, `magaza/` | Bulut (Oracle) ve mağaza bilgisayarı kurulum betikleri |
+
+## Çalışma kuralları
+1. Arayüz değişikliği = yeni modül `kaynak/moduller/appNN.js` (var olan işlevleri sarmalayarak: `const eski=V.satis; V.satis=()=>eski()+…`). Yeni modülü `scripts/derle.py` içindeki `SIRA` listesinin sonuna ekle.
+2. Her değişiklikten sonra: `python3 scripts/derle.py` (sözdizimi denetimi dahil) ve `node scripts/kontrol.js`.
+3. Yeni veri koleksiyonu eklersen **üç yere** kural yaz: `server/server.js` (canRead/canWrite), `kaynak/firebase/firestore.rules`, günlük yedek listesi (`DAILY_C`).
+4. Sürüm çıkarmak: `surum.txt` numarasını büyüt (2.0.1 gibi), commit + push. GitHub Actions Windows/Mac/Android/sunucu paketlerini üretir. Etiket (tag) göndermek gerekmez.
+5. `main` dalına doğrudan büyük değişiklik gönderme: dal aç, test et, sonra birleştir.
+
+## Değişmez güvenlik kuralları
+- Roller: sahip, yönetici, personel, terzi, müşteri ekranı. **Personel maliyet/kâr görmez; terzi fiyat ve telefon görmez.** Bu kural arayüzde, sunucu kurallarında ve yapay zekâ özetlerinde (`digest`) birlikte korunur.
+- Tutarlar **kuruş** (tam sayı), metre ürünler **cm**. Para hesabında ondalık sayı kullanma.
+- Kişisel veri: pazarlama için KVKK onayı şart; telefon numarası yapay zekâya gönderilmez (M1.. takma adları).
+- Kritik işlemler (silme, fiyat toplu değişim, yedek geri yükleme, kullanıcı rolü) yalnızca sahip/yönetici ve denetim kaydına (`audit`) yazılır.
+- İçerik güvenliği (CSP) satır içi betikleri hash ile izinler; `derle.py` hash'leri kendisi üretir. `eval`, dış CDN eklemeden önce sor.
+- Sırları (API anahtarı, şifre, `ANDROID_IMZA_SIFRE`) asla depoya yazma; depo herkese açıktır.
+
+## Ajan ekibi (`.claude/agents/`)
+| Ajan | Görevi |
+|---|---|
+| `marifa-mimar` | İşi parçalara böler, doğru ajana dağıtır, sonucu birleştirir |
+| `marifa-satis` | Satış ekranı, kasa, taksit, sözleşme, indirim, kampanya |
+| `marifa-stok` | Ürün/varyant, kumaş-top, perde, atölye, etiket, sayım |
+| `marifa-musteri` | Müşteri, vade/tahsilat, ihtar, kefil, KVKK, cari ekstre |
+| `marifa-sunucu` | `server/`, eşitleme, yedek, bulut kurulumu, Oracle |
+| `marifa-surum` | Electron, Capacitor, GitHub Actions, imza, güncelleme |
+| `marifa-guvenlik` | Her değişikliği rol/izin/CSP/KVKK açısından denetler (yalnızca okur) |
+| `marifa-test` | Playwright ile tarayıcı testleri, gerileme denetimi |
+| `marifa-muadil` | Rakip POS/mağaza programlarını inceler, özellik önerir |
+
+Ruflo ile çok ajanlı çalışma örneği:
+> "Ruflo sürüsüyle: marifa-mimar planlasın, marifa-satis ve marifa-musteri 'taksitte otomatik SMS hatırlatma' özelliğini yazsın, marifa-guvenlik ve marifa-test denetlesin."
+
+## Ruflo notları
+- Kurulum: `magaza/ruflo-kur.bat` (Windows) ya da `claude plugin install ruflo-core@ruflo --marketplace ruvnet/ruflo`. MCP sunucusu `.mcp.json` içinde tanımlı.
+- `npx ruflo init` bu dosyayı ve `.claude/` klasörünü değiştirebilir; çalıştırmadan önce yedek al, sonra farkları geri birleştir.
+- Ağ, harcama ve silme işlemleri her zaman kullanıcı onayıyla yapılır.

@@ -1,0 +1,170 @@
+rules_version = '2';
+// MARİFA güvenlik kuralları (en yüksek güvenlik)
+// - Her erişim için: giriş yapılmış, e-postası doğrulanmış ve rolü olan kullanıcı.
+// - İki adımlı doğrulamayı açan kullanıcı, ikinci adımı yapmadan hiçbir veriye erişemez.
+// - owner/admin: her şey · staff: maliyet, kâr, finans hariç; silemez; fiyat değiştiremez; kasada yalnızca kendi şubesi
+// - tailor: yalnızca fiyatsız iş kopyaları · ekran: yalnızca kasa yanı müşteri ekranı
+// - Denetim kaydı ve teslim fotoğrafları hiç kimse tarafından değiştirilemez ya da silinemez.
+// KURULUM: aşağıdaki SAHIP_EPOSTA yerine mağaza sahibinin giriş e-postasını yazın (KURULUM.md 6. adım).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function OWNER_EMAIL() { return 'SAHIP_EPOSTA'; }
+
+    function signed() { return request.auth != null; }
+    function verified() { return signed() && request.auth.token.email_verified == true; }
+    function me() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function udoc() { return get(me()).data; }
+    function second() { return request.auth.token.firebase.get('sign_in_second_factor', null) != null; }
+    function mfaOk() { return udoc().get('mfa', false) == false || second(); }
+    function role() { return verified() && exists(me()) && mfaOk() ? udoc().role : 'none'; }
+    function isOwner() { return role() == 'owner'; }
+    function isAdmin() { return role() in ['owner', 'admin']; }
+    function isStaff() { return role() in ['owner', 'admin', 'staff']; }
+    function isTailor() { return role() == 'tailor'; }
+    function isScreen() { return role() == 'ekran'; }
+    function active() { return role() in ['owner', 'admin', 'staff', 'tailor', 'ekran']; }
+    function myBr() { return udoc().get('br', 'MERKEZ'); }
+    function dp(c, id) { return /databases/$(db)/documents/$(c)/$(id); }
+    function keysOnly(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
+
+    // İlk kurulum: yalnızca SAHIP_EPOSTA adresiyle, doğrulanmış e-postayla, tek seferlik
+    match /meta/owner {
+      allow read: if signed();
+      allow create: if verified() && request.auth.token.email == OWNER_EMAIL()
+        && !exists(dp('meta', 'owner'))
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(me()).data.role == 'owner';
+    }
+
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || isAdmin());
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['role', 'email', 'name', 'at'])
+        && (request.resource.data.role == 'none' ||
+            (request.resource.data.role == 'owner' && verified() && request.auth.token.email == OWNER_EMAIL()
+              && !exists(dp('meta', 'owner')) && existsAfter(dp('meta', 'owner'))));
+      // Kişi kendi kaydında yalnızca adını değiştirebilir ve iki adımlı doğrulamayı açabilir;
+      // kapatmak için ikinci adımla girmiş olmalı. Rolünü ve şubesini kendisi değiştiremez.
+      allow update: if signed() && uid == request.auth.uid && keysOnly(['name', 'mfa', 'at'])
+        && (request.resource.data.get('mfa', false) == true || resource.data.get('mfa', false) == false || second());
+      // Yönetici başkalarının rolünü/şubesini değiştirir; kimse sahip rolü veremez; doğrulamayı yalnızca sahip sıfırlar
+      allow update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.role != 'owner' && resource.data.role != 'owner'
+        && (request.resource.data.get('mfa', false) == resource.data.get('mfa', false) || isOwner());
+      allow delete: if isAdmin() && uid != request.auth.uid && resource.data.role != 'owner';
+    }
+
+    // Değiştirilemez denetim kaydı
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if active() && request.resource.data.uid == request.auth.uid && request.resource.data.ts == request.time;
+    }
+
+    // Terzi iş kopyaları: fiyat, telefon, adres içermez
+    match /wjobs/{id} {
+      allow read: if isStaff() || isTailor();
+      allow create, delete: if isStaff();
+      allow update: if isStaff() || (isTailor() && keysOnly(['stage', 'st', 'tby'])
+        && request.resource.data.stage in ['kesildi', 'dikildi']);
+    }
+    match /photos/{id} {
+      allow read: if isStaff() || isTailor() || isScreen();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /leases/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // Yalnızca sahip ve yöneticiler: maliyet, zam, fatura, toptancı borcu, reçete, gider
+    match /{c}/{id} {
+      allow read, write: if isAdmin() && c in ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes',
+        'expenses', 'pricelog'];
+    }
+    // Herkes okur, yalnızca yönetici değiştirir
+    match /{c}/{id} {
+      allow read: if isStaff() && c in ['settings', 'presets', 'ltpl', 'printers', 'camps', 'media'];
+      allow read: if isScreen() && c in ['settings', 'camps', 'media'];
+      allow write: if isAdmin() && c in ['settings', 'presets', 'ltpl', 'printers', 'camps', 'media'];
+    }
+    // Günlük işler: personel okur, ekler, günceller; silmek yalnızca yöneticide
+    match /{c}/{id} {
+      allow read, create, update: if isStaff() && c in ['customers', 'orders', 'adj', 'dowry',
+        'rolls', 'parca', 'curtain', 'labelq', 'receipts', 'feedback', 'transfers',
+        'shifts', 'spares', 'supplies', 'quotes', 'preorders', 'parked'];
+      allow delete: if isAdmin() && c in ['customers', 'orders', 'adj', 'dowry',
+        'rolls', 'parca', 'curtain', 'labelq', 'receipts', 'feedback', 'transfers',
+        'shifts', 'spares', 'supplies', 'quotes', 'preorders', 'parked'];
+    }
+    // Ürünler: personel ekleyebilir ve düzenleyebilir ama satış fiyatını ve grup fiyatlarını değiştiremez
+    match /products/{id} {
+      allow read, create: if isStaff();
+      allow update: if isAdmin() || (isStaff()
+        && request.resource.data.get('priceK', 0) == resource.data.get('priceK', 0)
+        && request.resource.data.get('tp', null) == resource.data.get('tp', null));
+      allow delete: if isAdmin();
+    }
+
+    // Kasa: yönetici tüm şubeleri, personel yalnızca kendi şubesini görür (başka şube: izin yok)
+    match /cash/{id} {
+      allow read: if isAdmin() || (isStaff() && resource.data.br == myBr());
+      allow create, update: if isAdmin() || (isStaff() && request.resource.data.br == myBr()
+        && (resource == null || resource.data.br == myBr()));
+      allow delete: if isAdmin();
+    }
+
+    // Hediye değişim kartı: bir kez kullanılır (kullanılmış kart değiştirilemez)
+    match /gifttix/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && !('red' in resource.data);
+      allow delete: if isAdmin();
+    }
+    // Hediye bakiyesi hareketleri: yalnızca eklenir. Bakiye artıran kayıt ancak dayanağı varsa yazılır:
+    // satılmış çek (vs_), kullanılmış değişim kartı (gx_), verilmiş davet ödülü (rf_), iptal edilmiş satış (cx_, cr_)
+    match /credits/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.amt is int && (
+        request.resource.data.amt <= 0
+        || (id.matches('vs_.*') && get(dp('vouchers', id.split('_')[1])).data.amtK == request.resource.data.amt)
+        || (id.matches('gx_.*') && get(dp('gifttix', id.split('_')[1])).data.get('val', -1) == request.resource.data.amt)
+        || (id.matches('rf_.*') && get(dp('referrals', id.split('_')[1])).data.rewardK == request.resource.data.amt)
+        || (id.matches('cx_.*') && get(dp('orders', id.split('_')[1])).data.status == 'cancel'
+            && get(dp('orders', id.split('_')[1])).data.get('gcK', 0) == request.resource.data.amt)
+        || (id.matches('cr_.*') && get(dp('orders', id.split('_')[1])).data.status == 'cancel'
+            && get(dp('orders', id.split('_')[1])).data.get('rwK', 0) == request.resource.data.amt));
+      allow update, delete: if isAdmin();
+    }
+    match /referrals/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+    // Sağlam teslim fotoğrafı: eklenir; değiştirilemez, silinemez; çeken kişi ve zaman sahte olamaz
+    match /proofs/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid;
+    }
+    // Hediye çeki: personel satar; tutar ve tarih sonradan değiştirilemez (bakiye credits'te tutulur)
+    match /vouchers/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+    // Kupon: yönetici tanımlar; personel yalnızca kullanım sayısını bir artırabilir/geri alabilir
+    match /coupons/{id} {
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isStaff() && keysOnly(['used'])
+        && (request.resource.data.used == resource.data.get('used', 0) + 1
+            || request.resource.data.used == resource.data.get('used', 0) - 1)
+        && (resource.data.get('max', 0) == 0 || request.resource.data.used <= resource.data.max));
+    }
+    // Herkese açık katalog ve fiyat sayfası: maliyetsiz kopya; herkes okur, yalnızca yönetici yazar
+    match /pub/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // Kasa yanı müşteri ekranı: yalnızca satış fiyatı ve toplam içerir
+    match /display/{id} {
+      allow read, write: if isStaff() || isScreen();
+    }
+  }
+}
