@@ -49,3 +49,10 @@ Bellek: Oracle'da yapay zekâ modeli de çalışıyor; araçları kurmadan önce
 ## 7. Bilerek eklenmeyenler
 - 20 **RxDB**: MARİFA'nın kendi eşitlemesi var; geçiş büyük yeniden yazım. Yalnızca eşitleme sorunları sürerse değerlendirilir.
 - 6–8 **Posnic, FinOpenPOS, Frappe Books**: kod kopyalanmaz (AGPL/lisans), yalnızca fikir için incelenir (marifa-muadil).
+
+## 8. Ek araçlar (ikinci tarama)
+| # | Araç | Nerede | Not |
+|---|---|---|---|
+| 28 | **trendyol-api** (myazarc/trendyol-api) veya doğrudan Trendyol Satıcı API | Ürün/stok: mağazada satılınca Trendyol stoğu düşsün | Satıcı ID + API anahtarı Ayarlar'da şifreli; Trendyol fiyat güncellemesi barkod başına günde 1 kez |
+| 29 | **SheetJS (xlsx)** | Toptancı fiyat listesi (.xlsx/.xls/.csv) içe aktarma, toplu ürün girişi | Önizleme + onay ekranı; mevcut ürünle barkoddan eşleştir |
+| 30 | **whisper.cpp** | İnternetsiz Türkçe sesli komut (mevcut sesli komutun yerel yedeği) | Mağaza bilgisayarında; küçük model (base/small) |
