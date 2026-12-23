@@ -25,6 +25,8 @@ module.exports = function (X) {
   X.hook(async (req, res, u, se) => {
     const p = u.pathname, M = req.method, ip = req.socket.remoteAddress || '';
     const kasa = () => { const y = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; return y && y.isStaff ? y : null; };
+    /* ---- Telefondan giriş adresleri (aynı Wi-Fi) ---- */
+    if (p === '/api/okut/adres' && M === 'GET') { if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' }); return send(res, 200, { adresler: adresler(), guvenli: X.secure() }); }
     /* ---- Kasa: yeni eşleşme QR'ı ---- */
     if (p === '/api/okut/yeni' && M === 'POST') {
       if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' });

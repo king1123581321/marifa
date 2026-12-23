@@ -4425,6 +4425,16 @@ function okuTara(){if(!OKU_ON())return;
 let OKU_RAF=0;new MutationObserver(()=>{if(OKU_RAF)return;OKU_RAF=requestAnimationFrame(()=>{OKU_RAF=0;okuTara()})}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('change',e=>{if(e.target.id==='okuAd'&&OKU){OKU.sec=e.target.value;okuKaydet();A.okutQr()}});
 
+/* ---- Sahip/yönetici telefonda MARİFA'yı açsın: adres + QR ---- */
+A.telAc=async()=>{let r;try{r=await window.MARIFA_LOCAL.call('/api/okut/adres')}catch(e){return toast(e.message,1)}
+  const xs=(r.adresler||[]).filter(a=>r.guvenli||!/^https:\/\/(\d+\.){3}\d+/.test(a)),u=!isLocalHost()?location.origin:xs[0]||'';
+  okuKapa();const d=document.createElement('div');d.id='okuDlg';
+  d.innerHTML=`<style>${OKU_CSS}</style><div class="bx" role="dialog" aria-modal="true"><h2>📱 MARİFA'yı telefonda aç<button type="button" data-a="okuKapat" aria-label="Kapat">×</button></h2>${u?`<p class="muted" style="margin-top:0">Telefonun kamerasıyla okutun ya da adresi telefonun tarayıcısına yazın. Aynı e-posta ve şifreyle giriş yapın.</p><div style="display:grid;place-items:center;margin:8px 0"><div id="telQr" style="background:#fff;padding:12px;border-radius:16px;width:264px;height:264px"></div></div>
+    ${(isLocalHost()?xs:[u]).map(a=>`<p style="text-align:center;margin:4px 0"><b class="num" style="user-select:all;font-size:17px">${esc(a)}</b></p>`).join('')}
+    ${/^https:\/\/(\d+\.){3}\d+/.test(u)?'<p class="muted" style="font-size:13px">Telefon ve bilgisayar aynı Wi‑Fi’de olmalı; mağaza dışından açılmaz. “Bağlantı gizli değil” uyarısında iPhone’da “Ayrıntıları göster › Bu web sitesini ziyaret et”, Android’de “Gelişmiş › Devam et” deyin. Açılınca Safari’de Paylaş › “Ana Ekrana Ekle” ile uygulama gibi kullanabilirsiniz.</p>':''}`:'<p>Telefon bağlantısı kapalı: MARİFA’yı masaüstü uygulamasıyla açın (telefon bağlantısını kendisi kurar).</p>'}</div>`;
+  d.addEventListener('click',e=>{if(e.target===d)okuKapa()});document.body.appendChild(d);if(u){const q=await qrCanvas(u,240),x=$('#telQr');if(q&&x)x.appendChild(q)}};
+const ayar35=V.ayarlar;V.ayarlar=()=>{const h=ayar35();if(!ADMIN||!window.MARIFA_LOCAL)return h;return h.replace(/(<div class="card"[^>]*>\s*<h2>)/,`<div class="card"><div class="row" style="border:0;padding:0"><div class="m"><div class="t">📱 MARİFA'yı telefonda aç</div><div class="d">Telefon tarayıcısı için adres ve QR kod</div></div><button class="btn s p" data-a="telAc">Göster</button></div></div>$1`)};
+
 
 
 /* ================= ÇOK KULLANICILI KATMAN ================= */
