@@ -50,7 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # Şimdilik yalnızca Windows. Mac için depo değişkeni PLATFORMLAR'a 'mac' yazın.
+        os: ${{ fromJSON(contains(vars.PLATFORMLAR, 'mac') && '["windows-latest","macos-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -76,6 +77,8 @@ jobs:
 
   android:
     name: Android
+    # Şimdilik kapalı; açmak için depo değişkeni PLATFORMLAR'a 'android' yazın
+    if: contains(vars.PLATFORMLAR, 'android')
     env:
       SURUM: ${{ needs.hazirla.outputs.surum }}
     needs: [hazirla]
@@ -160,6 +163,7 @@ jobs:
 
   ios:
     name: iPhone / iPad (App Store hesabı varsa)
+    if: contains(vars.PLATFORMLAR, 'ios')
     env:
       SURUM: ${{ needs.hazirla.outputs.surum }}
     needs: [hazirla]
