@@ -1,0 +1,24 @@
+# Otomatik deneme: her gönderimde arayüzü derler, sunucuyu açar, telefon boyutunda tarayıcıyla
+# kurulum + örnek veri + ana ekranları dener ve erişilebilirlik (axe-core) raporu üretir.
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tarayici:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: python3 scripts/derle.py
+      - run: node scripts/kontrol.js
+      - run: npm install --no-save --no-audit --no-fund @playwright/test@1 @axe-core/playwright@4
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c testler/playwright.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-raporu, path: testler/cikti/, retention-days: 14 }

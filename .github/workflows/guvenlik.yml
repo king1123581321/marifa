@@ -1,0 +1,40 @@
+# Güvenlik denetimleri
+# - Gitleaks: her gönderimde depoda şifre/anahtar sızıntısı arar (kişisel hesapta lisans gerekmez)
+# - ZAP Baseline: haftada bir canlı MARİFA adresini güvenlik açığına karşı tarar
+#   (Settings › Secrets and variables › Actions › Variables › MARIFA_URL = https://... ; tanımlı değilse atlanır)
+name: Guvenlik
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  zap:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Adres var mi
+        id: k
+        run: if [ -n "${{ vars.MARIFA_URL }}" ]; then echo "var=1" >> $GITHUB_OUTPUT; else echo "::notice::MARIFA_URL tanımlı değil, ZAP taraması atlandı."; fi
+      - uses: zaproxy/action-baseline@v0.14.0
+        if: steps.k.outputs.var == '1'
+        with:
+          target: ${{ vars.MARIFA_URL }}
+          issue_title: 'ZAP güvenlik taraması'
+          fail_action: false
