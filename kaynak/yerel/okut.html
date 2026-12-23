@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111">
+<title>MARİFA · Telefonla okut</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;min-height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px}header b{flex:1;font-size:17px;letter-spacing:.04em}
+.dot{width:10px;height:10px;border-radius:50%;background:#888;display:inline-block;margin-right:6px}.dot.on{background:#34c759}.dot.off{background:#ff453a}
+#st{font-size:13px;color:#bbb}
+#cam{position:relative;margin:0 12px;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:58vh}
+video{width:100%;height:100%;object-fit:cover;display:block}
+.fr{position:absolute;left:8%;right:8%;top:32%;height:36%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);transition:border-color .15s}
+.fr.ok{border-color:#34c759}.fr.no{border-color:#ff9f0a}
+.ln{position:absolute;left:10%;right:10%;top:50%;height:2px;background:#ff453a;opacity:.8;animation:sc 1.6s ease-in-out infinite alternate}
+@keyframes sc{from{top:35%}to{top:65%}}
+#bas{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#000}
+.btn{border:0;border-radius:14px;padding:14px 18px;font:inherit;font-weight:700;background:#0a84ff;color:#fff;cursor:pointer}.btn.g{background:#2c2c2e}
+.tools{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}.tools button{border:0;border-radius:50%;width:46px;height:46px;background:rgba(0,0,0,.55);color:#fff;font-size:20px}
+#son{margin:12px;padding:14px;border-radius:16px;background:#1c1c1e;min-height:64px}
+#son .t{font-weight:700;font-size:18px}#son .d{color:#bbb;font-size:14px}
+#sep{display:flex;justify-content:space-between;margin:0 12px;padding:12px 14px;border-radius:14px;background:#1c1c1e;font-size:15px}#sep b{font-size:18px}
+form{display:flex;gap:8px;margin:12px}form input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px;font:inherit;background:#2c2c2e;color:#fff}
+#gec{margin:0 12px 20px;font-size:14px;color:#bbb}#gec div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2c2e}
+#bitti{display:none;margin:30px 16px;text-align:center}
+</style>
+</head>
+<body>
+<header><b id="mg">MARİFA</b><span id="st"><span class="dot"></span>Bağlanıyor…</span></header>
+<div id="ana">
+  <div id="cam"><video id="v" playsinline muted autoplay></video><div class="fr" id="fr"></div><div class="ln"></div>
+    <div class="tools"><button type="button" id="isik" hidden aria-label="Fener">🔦</button></div>
+    <div id="bas"><div><p style="margin:0 0 14px">Barkodları okutmak için kamerayı açın.</p><button class="btn" id="ac" type="button">Kamerayı aç</button><p id="kh" style="color:#ff9f0a;font-size:14px"></p></div></div></div>
+  <div id="son"><div class="t">Barkodu çerçeveye tutun</div><div class="d">Okunan ürün kasadaki sepete eklenir.</div></div>
+  <div id="sep"><span>Kasadaki sepet</span><span id="sepv">—</span></div>
+  <form id="el" autocomplete="off"><input id="elk" inputmode="numeric" placeholder="Barkodu elle yazın"><button class="btn g" type="submit">Ekle</button></form>
+  <div id="gec"></div>
+</div>
+<div id="bitti"><h2>Bağlantı sona erdi</h2><p>Kasadaki “Telefonla okut” QR kodunu yeniden okutun.</p></div>
+<script src="okut.js"></script>
+</body>
+</html>

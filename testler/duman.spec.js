@@ -29,6 +29,6 @@ test('kurulum ve ana ekranlar', async ({ page }, info) => {
 
 test('müşteri formları açılıyor (kayıt, imza)', async ({ page }) => {
   const hatalar = []; page.on('pageerror', e => hatalar.push(String(e).slice(0, 300)));
-  for (const f of ['basvuru.html#t=0000', 'imza.html#t=0000', 'site.html']) { await page.goto('/' + f); await page.waitForTimeout(1500); }
+  for (const f of ['basvuru.html#t=0000', 'imza.html#t=0000', 'site.html', 'okut.html']) { await page.goto('/' + f); await page.waitForTimeout(1500); }
   expect(hatalar, 'Sayfa hatası olmamalı').toEqual([]);
 });
