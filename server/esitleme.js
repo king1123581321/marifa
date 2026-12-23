@@ -5,8 +5,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 module.exports = function (X) {
-  const { CFG, DOCS, TOMB, serverWrite, send, headers, body, sha, log, now, clone } = X;
-  const DATA = path.join(__dirname, 'veri');
+  const { CFG, DATA, DOCS, TOMB, serverWrite, send, headers, body, sha, log, now, clone } = X;
   const write = (f, s) => { const t = f + '.tmp'; const fd = fs.openSync(t, 'w'); fs.writeSync(fd, s); fs.fsyncSync(fd); fs.closeSync(fd); fs.renameSync(t, f); };
   const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
   const curV = p => (DOCS.get(p) || {}).v || TOMB.get(p) || 0;
