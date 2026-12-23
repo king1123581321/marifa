@@ -8,6 +8,9 @@ Bu liste, 27 aracın MARİFA'ya eklenmesi için iş sırasıdır. Her madde **ay
 - [ ] Personele gereksiz "Bazı veriler okunamadı" uyarısı (fb.js).
 - [ ] Atölye asistanı iş adlarını görebilsin (fiyat/telefon olmadan) (app15.js digest).
 
+## ✅ Kuruldu ve denendi (Claude, app16.js + server/araclar.js)
+zxing-wasm (fotoğraftan barkod), DOMPurify (ekran/pencere HTML koruması), Chart.js (Özet 14 gün grafiği, yönetici), libphonenumber-js (telefon uyarısı), SheetJS (Excel/CSV fiyat listesi içe aktarma, geri alınabilir), WebUSB fiş yazıcı (sipariş ekranında "Fiş yazdır", Ayarlar'da deneme fişi), TCMB kurları (Özet kartı, /api/kur), Trendyol stok/fiyat eşitleme (Ayarlar › Trendyol, 5 dakikada bir). Kitaplıklar scripts/vendor.js ile npm'den.
+
 ## 1. Hemen (risksiz, MARİFA içine) — her biri `scripts/vendor.js` LIBS listesine eklenir, CSP'ye dış adres eklenmez
 | # | Araç | Nerede | Kabul kriteri |
 |---|---|---|---|

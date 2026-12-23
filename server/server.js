@@ -276,7 +276,7 @@ async function aiStatus() {
 }
 
 /* ================= HTTP ================= */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.css': 'text/css' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.css': 'text/css', '.wasm': 'application/wasm' };
 let CSP = '';
 try { CSP = fs.readFileSync(path.join(__dirname, 'csp.txt'), 'utf8').trim(); } catch (e) { try { CSP = fs.readFileSync(path.join(ROOT, 'csp.txt'), 'utf8').trim(); } catch (e2) {} }
 function headers(res, extra) {
@@ -297,6 +297,7 @@ async function api(req, res, u) {
   if (M !== 'GET' && req.headers['x-mrf'] !== '1') return send(res, 403, { error: 'csrf' }); // başka sitelerden gelen isteklere karşı
   const se = sessionOf(req);
   try {
+    if ((p === '/api/kur' || p.startsWith('/api/trendyol/')) && araclarApi) return araclarApi(req, res, u, se);
     if ((p.startsWith('/api/yedek/') || p.startsWith('/api/drive/') || p.startsWith('/api/guncelleme/')) && yedekApi) return yedekApi(req, res, u, se);
     if (p === '/api/surum' && M === 'GET') return send(res, 200, { v: SURUM, mode: CFG.mode });
     if (p === '/api/durum' && M === 'GET') return send(res, 200, { v: SURUM, setup: CFG.mode !== 'magaza' && !Object.keys(AUTH.users).length, local: isLocal(req), needCode: !!CFG.setupCode, mode: CFG.mode });
@@ -388,7 +389,7 @@ async function api(req, res, u) {
   } catch (e) { log('API hatası', p, e && e.message); return send(res, 500, { error: 'internal' }); }
 }
 const PEND = new Map();
-let yedekApi = null;
+let yedekApi = null, araclarApi = null;
 const safeEq = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 let afterLocal = () => {}, syncState = () => ({ mode: CFG.mode }), repl = (req, res) => send(res, 404, { error: 'not-found' }), relayAI = async () => [503, { error: 'Yapay zekâ yok' }];
 require('./esitleme.js')({ CFG, DATA, DOCS, TOMB, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, getVer: () => VER, serverWrite, send, headers, body, sha, safeEq, log, now, clone, ai: (b) => aiLocal(b), aiChat: (b) => aiChat(null, b, true), hooks: h => { afterLocal = h.afterLocal || afterLocal; syncState = h.syncState || syncState; repl = h.repl || repl; relayAI = h.relayAI || relayAI; authChanged = h.authChanged || authChanged; } });
@@ -435,5 +436,6 @@ log('MARİFA hazır.');
 log('Bu bilgisayarda:  http://localhost:' + CFG.httpPort);
 if (SECURE) ips.forEach(ip => log('Telefon/tablet:   https://' + ip + ':' + CFG.httpsPort));
 else log('Ağdan erişim kapalı (sertifika yok). Telefonlar için kur.bat ile sertifika oluşturun.');
+require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, hook: h => { araclarApi = h; } });
 require('./yedek.js')({ CFGFILE: process.env.MARIFA_CONFIG || path.join(ROOT, 'ayar.json'), CFG, DOCS, TOMB, DATA, BK, SURUM, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, serverWrite, serverAudit, compact, send, body, ctx, sha, safeEq, log, now, isLocal, getVer: () => VER, setDocs: (docs, tomb) => { DOCS.clear(); for (const [k, v] of Object.entries(docs)) DOCS.set(k, v); TOMB.clear(); for (const [k, v] of Object.entries(tomb || {})) TOMB.set(k, v); VER = Math.max(VER, ...[...DOCS.values()].map(x => x.v || 0), 0) + 1; compact(); }, hook: h => { yedekApi = h; } });
 module.exports = { canRead, canWrite, commit, DOCS };

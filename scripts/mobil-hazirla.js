@@ -42,6 +42,6 @@ let html = fs.readFileSync(path.join(M, 'index.html'), 'utf8');
 html = html.replace('<script src="yerel-sdk.js"></script><script src="yerel-config.js"></script>', '<script src="yerel-config.js"></script><script src="yerel-sdk.js"></script>');
 if (!html.includes('<script src="yerel-config.js"></script><script src="yerel-sdk.js"></script>')) { console.error('index.html betik sırası bulunamadı'); process.exit(1); }
 const hs = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => "'sha256-" + crypto.createHash('sha256').update(m[1]).digest('base64') + "'");
-html = html.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' ${hs.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'">`);
+html = html.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${hs.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'">`);
 fs.writeFileSync(path.join(M, 'index.html'), html);
 console.log('mobil arayüz hazır', v);

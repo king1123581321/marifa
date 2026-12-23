@@ -11,7 +11,7 @@ W = os.path.join(K, 'web') + '/'; FD = os.path.join(K, 'dist', 'firebase') + '/'
 R = lambda f: open(f, encoding='utf-8').read()
 def wr(f, s): open(f, 'w', encoding='utf-8', newline='\n').write(s)
 # Modül sırası: yeni modül eklerken listenin SONUNA ekleyin
-SIRA = ['app4.js','app5.js','app6.js','app7.js','app7f.js','app8.js','app9.js','app10.js','app11.js','app12.js','app13.js','app14.js','app15.js']
+SIRA = ['app4.js','app5.js','app6.js','app7.js','app7f.js','app8.js','app9.js','app10.js','app11.js','app12.js','app13.js','app14.js','app15.js','app16.js']
 a3 = R(M+'app3.js'); T = 'window.claude?.hot?.snapshot'; i = a3.index(T)
 mods = [R(M+'lib.js'), R(M+'app.js'), R(M+'app2.js'), a3[:i]] + [R(M+f) for f in SIRA]
 sha = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
@@ -37,7 +37,7 @@ for f in ['vitrin.html', 'fiyat.html']:
     s = re.sub(r'(<script src="https://www\.gstatic\.com/[^"]+"></script>)+', '<script src="yerel-sdk.js"></script>', R(FP+f), count=1).replace('firebase-config.js', 'yerel-config.js')
     assert 'gstatic' not in s; wr(W+f, s)
 hs = sorted({sha(m.group(1)) for f in ['index.html', 'vitrin.html', 'fiyat.html'] for m in re.finditer(r'<script>(.*?)</script>', R(W+f), re.S)})
-csp = ("default-src 'self'; script-src 'self' " + ' '.join(hs) + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+csp = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + ' '.join(hs) + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 wr(os.path.join(K, 'server', 'csp.txt'), csp)
 
