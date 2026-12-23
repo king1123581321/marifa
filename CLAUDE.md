@@ -9,7 +9,7 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 | `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app15.js`, `fb.js` (çok kullanıcılı katman), `*head.html` |
 | `kaynak/yerel/` | Yerel/bulut sunucuya bağlanan katman (`yerel.js`, `yerel-sdk.js`) |
 | `kaynak/firebase/` | Firebase sürümü: `firestore.rules`, `functions/index.js`, vitrin/fiyat sayfaları |
-| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme) |
+| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt) |
 | `electron/` | Windows/Mac uygulaması |
 | `scripts/` | `derle.py` (arayüzü derler), `mobil-hazirla.js`, `android-yama.js`, `surum.js`, `vendor.js` |
 | `web/` | **Derleme çıktısı – elle düzenleme.** `python3 scripts/derle.py` üretir |
@@ -23,7 +23,7 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 5. `main` dalına doğrudan büyük değişiklik gönderme: dal aç, test et, sonra birleştir.
 
 ## Değişmez güvenlik kuralları
-- Roller: sahip, yönetici, personel, terzi, müşteri ekranı. **Personel maliyet/kâr görmez; terzi fiyat ve telefon görmez.** Bu kural arayüzde, sunucu kurallarında ve yapay zekâ özetlerinde (`digest`) birlikte korunur.
+- Roller: sahip, yönetici, personel, terzi, müşteri ekranı. **Personel maliyet/kâr görmez; terzi telefon görmez, fiyatı yalnızca sahip Ayarlar'da "Terzi fiyatları görebilsin"i açarsa görür.** Bu kural arayüzde, sunucu kurallarında ve yapay zekâ özetlerinde (`digest`) birlikte korunur.
 - Tutarlar **kuruş** (tam sayı), metre ürünler **cm**. Para hesabında ondalık sayı kullanma.
 - Kişisel veri: pazarlama için KVKK onayı şart; telefon numarası yapay zekâya gönderilmez (M1.. takma adları).
 - Kritik işlemler (silme, fiyat toplu değişim, yedek geri yükleme, kullanıcı rolü) yalnızca sahip/yönetici ve denetim kaydına (`audit`) yazılır.

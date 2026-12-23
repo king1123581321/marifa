@@ -151,7 +151,7 @@ function recEdit(pid){const r=S.recipes[pid]||{labor:0,items:[]},A2=vals('acc'),
 
 /* Atölye: fiyatsız iş kartları */
 function wjobs(){const out=[];vals('orders').forEach(o=>{if(o.status==='cancel'||!inProd(o)||['hazir','teslim'].includes(ostage(o)))return;const cu=S.customers[o.cid]||{},first=(cu.name||'').split(' ')[0];
-  o.lines.forEach(l=>{if(l.svc&&l.meas){const f=S.products[l.meas.fab]||{};out.push({o,first,title:l.meas.name,dims:[l.meas.w,l.meas.l].filter(Boolean).join(' × ')+(l.meas.h?' · h '+l.meas.h:'')+' cm',cm:l.meas.cm,fab:f.name||'',fid:l.meas.fab})}});
+  o.lines.forEach(l=>{if(l.svc&&l.meas){const f=S.products[l.meas.fab]||{};out.push({o,first,priceK:lineAmt(l),title:l.meas.name,dims:[l.meas.w,l.meas.l].filter(Boolean).join(' × ')+(l.meas.h?' · h '+l.meas.h:'')+' cm',cm:l.meas.cm,fab:f.name||'',fid:l.meas.fab})}});
   if(o.curtain&&S.curtain[o.curtain]){const j=S.curtain[o.curtain];(j.rooms||[]).forEach(r=>(r.wins||[]).forEach(w=>{const c=curtainCalc(w,CUR()),f=S.products[w.pid]||{};out.push({o,first,title:r.name+' · '+(w.label||'pencere')+' · '+w.type+' '+(w.pleat||''),dims:w.w+' × '+w.h+' cm · 1:'+String(w.ratio).replace('.',',')+(c.mode==='panel'?' · '+c.panels+' panel × '+c.cut+' cm':''),cm:c.fab,fab:f.name||'',fid:w.pid})}))}});
   return out.sort((a,b)=>(a.o.due||'9999')<(b.o.due||'9999')?-1:1)}
 let WS=false;try{WS=localStorage.getItem('marifa.atolye')==='1'}catch(e){}

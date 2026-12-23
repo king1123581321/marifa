@@ -77,7 +77,7 @@ function rpEncode(build){const c=rpCfg(),E=window.ReceiptPrinterEncoder;const e=
 const padR=(a,b,w)=>{a=String(a);b=String(b);const s=Math.max(1,w-b.length);return (a.length>s-1?a.slice(0,s-1):a).padEnd(s)+b};
 A.rpPrint=async b=>{if(!('usb' in navigator))return toast('Bu cihaz USB yazıcıyı desteklemiyor (Chrome/Edge gerekir).',1);const o=S.orders[b.dataset.id];if(!o)return;
   try{const p=await rpEnsure();const cust=o.cid&&S.customers[o.cid]?S.customers[o.cid].name:'';
-    await p.print(rpEncode((e,w)=>{e.align('center').bold(true).line(SET().name||'MARİFA').bold(false).line(String(o.date||'')+'  '+(o.no||'')).align('left').rule();
+    await p.print(rpEncode((e,w)=>{e.align('center').bold(true).line(SET().name||'MARİFA').bold(false).line(String(o.date||'')+'  '+(o.id||'')).align('left').rule();
       for(const l of o.lines||[]){const q=(l.u==='m'?(l.qty/100).toLocaleString('tr-TR')+' m':l.qty+' ad');e.line(String(l.name||'').slice(0,w));e.line(padR('  '+q+' x '+TL(l.priceK),TL(lineAmt?lineAmt(l):l.priceK*l.qty),w))}
       e.rule();if(o.discK)e.line(padR('İndirim','-'+TL(o.discK),w));e.bold(true).line(padR('TOPLAM',TL(o.totalK),w)).bold(false);
       e.line(o.type==='inst'?'Taksitli satış':'Ödeme: '+(o.type==='card'?'Kart':o.type==='cash'?'Nakit':String(o.type||'')));if(cust)e.line('Müşteri: '+cust);e.newline().align('center').line('Bizi tercih ettiğiniz için teşekkürler')}));

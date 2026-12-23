@@ -83,17 +83,17 @@ syncUI=function(){const el=$('#sync');if(!el)return;const ok=fresh.size>=EXPECT;
 addEventListener('online',()=>syncUI());addEventListener('offline',()=>syncUI());
 
 /* ---- Terzi: yalnızca fiyatsız iş kopyaları (wjobs) ---- */
-function wDoc(o,items){const cu=S.customers[o.cid]||{};return {no:o.id,first:(cu.name||'').split(' ')[0],due:o.due||'',note:o.wnote||'',items,at:o.at}}
+function wDoc(o,items){const cu=S.customers[o.cid]||{},tp=!!SET().tailorPrice;return {no:o.id,first:(cu.name||'').split(' ')[0],due:o.due||'',note:o.wnote||'',items,at:o.at,tot:tp?(o.totalK||0):null}}
 let wBusy=false;
 async function wSync(){
   if(wBusy||!STARTED||ROLE==='tailor'||!loaded()||!fresh.has('wjobs'))return;wBusy=true;
   try{
     for(const w of vals('wjobs')){const o=S.orders[w.id];if(!o)continue;const wi=STG.indexOf(w.stage||'alindi'),oi=STG.indexOf(ostage(o));
       if(wi>oi){const x=clone(o);delete x.id;x.stage=w.stage;x.prod=true;x.st={...(x.st||{})};STG.slice(oi+1,wi+1).forEach(s=>{if(!x.st[s])x.st[s]=(w.st&&w.st[s])||{at:nowISO(),by:w.tby||''}});x.stlog=[...(x.stlog||[]),{s:w.stage,at:nowISO(),by:w.tby||'atölye'}].slice(-40);await put('orders',w.id,x)}}
-    const by={};wjobs().forEach(j=>{(by[j.o.id]=by[j.o.id]||[]).push({title:j.title,dims:j.dims,cm:j.cm,fab:j.fab,fid:j.fid||''})});
+    const by={};wjobs().forEach(j=>{(by[j.o.id]=by[j.o.id]||[]).push({title:j.title,dims:j.dims,cm:j.cm,fab:j.fab,fid:j.fid||'',...(SET().tailorPrice&&j.priceK!=null?{priceK:j.priceK}:{})})});
     for(const [oid,items] of Object.entries(by)){const o=S.orders[oid],w=S.wjobs[oid],d=wDoc(o,items),st=ostage(o);
       if(!w){await put('wjobs',oid,{...d,stage:st,st:o.st||{},tby:''});continue}
-      const same=JSON.stringify([w.no,w.first,w.due,w.note,w.items])===JSON.stringify([d.no,d.first,d.due,d.note,d.items]);
+      const same=JSON.stringify([w.no,w.first,w.due,w.note,w.items,w.tot??null])===JSON.stringify([d.no,d.first,d.due,d.note,d.items,d.tot??null]);
       if(!same||STG.indexOf(st)>STG.indexOf(w.stage||'alindi')){const x=clone(w);delete x.id;Object.assign(x,d);if(STG.indexOf(st)>STG.indexOf(w.stage||'alindi')){x.stage=st;x.st=o.st||{}}await put('wjobs',oid,x)}}
     for(const w of vals('wjobs'))if(!by[w.id])await del('wjobs',w.id);
   }finally{wBusy=false}
@@ -103,7 +103,7 @@ const atolye0=V.atolye;
 V.atolye=()=>{if(ROLE!=='tailor')return atolye0();const js=vals('wjobs').filter(w=>!['hazir','teslim'].includes(w.stage)).sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:1);
   return `<div class="bar"><span class="muted">${js.length} iş · teslim tarihine göre</span><span class="sp"></span><span class="muted">${esc(SELLER||ME?.email||'')}</span><button class="btn s" data-a="logout">Çıkış</button></div>
   <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${js.flatMap(w=>(w.items||[]).map((it,k)=>{const s=w.stage||'alindi',dd=w.due?dayDiff(w.due):null,img=it.fid?photo(it.fid):'';return `<div class="card" style="padding:0;overflow:hidden">${img?`<img src="${img}" alt="" style="width:100%;height:150px;object-fit:cover;display:block">`:''}<div style="padding:18px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(w.no)}${w.items.length>1?' · '+(k+1)+'/'+w.items.length:''}</b>${dd!=null?B(dd<0?(-dd)+' gün gecikti':dd===0?'Bugün teslim':fD(w.due),dd<0?'b-bad':dd<=1?'b-warn':''):''}</div>
-    <div style="font-size:20px;font-weight:700;margin:8px 0 4px;line-height:1.25">${esc(it.title)}</div><div style="font-size:24px;font-weight:700" class="num">${esc(it.dims)}</div><div class="muted" style="margin-top:6px">${esc(it.fab||'Kumaş seçilmedi')} · ${fq(it.cm,'m')} kumaş${w.first?' · '+esc(w.first):''}</div>${w.note?`<p style="background:var(--fill);border-radius:12px;padding:10px;margin:10px 0 0">${esc(w.note)}</p>`:''}
+    <div style="font-size:20px;font-weight:700;margin:8px 0 4px;line-height:1.25">${esc(it.title)}</div><div style="font-size:24px;font-weight:700" class="num">${esc(it.dims)}</div><div class="muted" style="margin-top:6px">${esc(it.fab||'Kumaş seçilmedi')} · ${fq(it.cm,'m')} kumaş${w.first?' · '+esc(w.first):''}</div>${it.priceK!=null?`<div class="num" style="margin-top:6px;font-weight:600">Dikim tutarı: ${TL(it.priceK)}</div>`:''}${k===0&&w.tot!=null?`<div class="muted num" style="margin-top:2px">Sipariş toplamı: ${TL(w.tot)}</div>`:''}${w.note?`<p style="background:var(--fill);border-radius:12px;padding:10px;margin:10px 0 0">${esc(w.note)}</p>`:''}
     ${k===0?`<div style="display:grid;gap:10px;margin-top:14px">${s==='alindi'?`<button class="btn p w" style="min-height:56px;font-size:17px" data-a="tStage" data-id="${esc(w.id)}" data-s="kesildi">Kesildi olarak işaretle</button>`:B('Kesildi','b-ok')}${s==='kesildi'?`<button class="btn g w" style="min-height:56px;font-size:17px" data-a="tStage" data-id="${esc(w.id)}" data-s="dikildi">Dikildi · teslime hazır</button>`:s==='dikildi'?B('Dikildi · mağazaya bildirildi','b-ok'):''}</div>`:''}</div></div>`})).join('')||'<div class="card"><p class="empty">Bekleyen dikim işi yok.</p></div>'}</div>`};
 A.tStage=async b=>{const w=S.wjobs[b.dataset.id];if(!w)return;const x=clone(w);delete x.id;const at=nowISO(),by=SELLER||(ME?.email||'').split('@')[0];x.stage=b.dataset.s;x.st={...(x.st||{}),[b.dataset.s]:{at,by}};x.tby=by;if(await put('wjobs',w.id,x)){beep();toast(b.dataset.s==='dikildi'?'Dikildi · mağazaya bildirildi':'Kesildi olarak işaretlendi')}};
 A.logout=async()=>{if(await ask('Çıkış yapılsın mı? Bu cihazdaki önbellek de temizlenir.','Çıkış yap')){await audit('Çıkış','');firebase.auth().signOut()}};
