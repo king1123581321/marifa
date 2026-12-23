@@ -11,7 +11,7 @@ W = os.path.join(K, 'web') + '/'; FD = os.path.join(K, 'dist', 'firebase') + '/'
 R = lambda f: open(f, encoding='utf-8').read()
 def wr(f, s): open(f, 'w', encoding='utf-8', newline='\n').write(s)
 # Modül sırası: yeni modül eklerken listenin SONUNA ekleyin
-SIRA = ['app4.js','app5.js','app6.js','app7.js','app7f.js','app8.js','app9.js','app10.js','app11.js','app12.js','app13.js','app14.js','app15.js','app16.js','app17.js','app18.js','app19.js']
+SIRA = ['app4.js','app5.js','app6.js','app7.js','app7f.js','app8.js','app9.js','app10.js','app11.js','app12.js','app13.js','app14.js','app15.js','app16.js','app17.js','app18.js','app19.js','app20.js']
 a3 = R(M+'app3.js'); T = 'window.claude?.hot?.snapshot'; i = a3.index(T)
 mods = [R(M+'lib.js'), R(M+'app.js'), R(M+'app2.js'), a3[:i]] + [R(M+f) for f in SIRA]
 sha = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
@@ -32,7 +32,7 @@ code = '\n{\n' + '\n'.join(mods) + '\n\n' + fb + '\n' + R(Y+'yerel.js') + '\n' +
 html = R(M+'fbhead.html') + '<script src="yerel-sdk.js"></script><script src="yerel-config.js"></script>\n<script>' + code + '</script>\n</body></html>\n'
 os.makedirs(W, exist_ok=True); wr(W+'index.html', html); check(html, 'web')
 for f in ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'pub.js']: shutil.copy(FP+f, W+f)
-for f in ['yerel-sdk.js', 'yerel-config.js', 'sw.js', 'favicon.ico', 'basvuru.html', 'basvuru.js', 'imza.html', 'imza.js']: shutil.copy(Y+f, W+f)
+for f in ['yerel-sdk.js', 'yerel-config.js', 'sw.js', 'favicon.ico', 'basvuru.html', 'basvuru.js', 'imza.html', 'imza.js', 'site.html', 'site.js']: shutil.copy(Y+f, W+f)
 for f in ['vitrin.html', 'fiyat.html']:
     s = re.sub(r'(<script src="https://www\.gstatic\.com/[^"]+"></script>)+', '<script src="yerel-sdk.js"></script>', R(FP+f), count=1).replace('firebase-config.js', 'yerel-config.js')
     assert 'gstatic' not in s; wr(W+f, s)

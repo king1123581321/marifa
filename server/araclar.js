@@ -78,6 +78,18 @@ module.exports = function (X) {
     finally { busy = false; }
   }
   setInterval(() => { if (TY.on) gonder(false).catch(() => {}); }, 5 * 60e3);
+  // Sipariş modülü (online.js) için: Trendyol'a kimlikli istek
+  if (X.expose) X.expose({
+    bagli: () => !!(TY.sid && TY.key && TY.secret), sid: () => TY.sid,
+    istek: async (method, yol, obj) => {
+      const base = process.env.MARIFA_TY_URL || 'https://apigw.trendyol.com', data = obj ? JSON.stringify(obj) : null;
+      const h = { 'Authorization': 'Basic ' + Buffer.from(TY.key + ':' + TY.secret).toString('base64'), 'User-Agent': TY.sid + ' - SelfIntegration', 'Accept': 'application/json' };
+      if (data) { h['Content-Type'] = 'application/json'; h['Content-Length'] = Buffer.byteLength(data); }
+      const r = await get(base + yol, { method, headers: h }, data);
+      if (r.status < 200 || r.status >= 300) throw new Error('Trendyol ' + r.status + ' ' + String(r.body).slice(0, 160));
+      try { return JSON.parse(r.body || '{}'); } catch (e) { return {}; }
+    }
+  });
 
   /* ---------- API ---------- */
   X.hook(async (req, res, u, se) => {

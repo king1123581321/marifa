@@ -1,0 +1,130 @@
+/* MARİFA internet sitesi: ürünler, sepet, iyzico ile kartla ödeme. Kart bilgisi bu siteye girilmez; iyzico'nun ödeme sayfasında alınır. */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s), app = $('#app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TL = k => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format((k || 0) / 100);
+  const okImg = s => typeof s === 'string' && /^\/api\/site\/foto\/[A-Za-z0-9_\-]+\?v=\d+$/.test(s);
+  let BILGI = null, URUN = [], Q = '', KAT = '', SEPET = {}, PANEL = '', SECILI = '', HATA = '', GONDER = false, FORM = {};
+  try { SEPET = JSON.parse(localStorage.getItem('marifa.sepet') || '{}') || {}; } catch (e) { SEPET = {}; }
+  const sepetKaydet = () => { try { localStorage.setItem('marifa.sepet', JSON.stringify(SEPET)); } catch (e) {} };
+  const urun = id => URUN.find(u => u.id === id);
+  const kalemler = () => Object.entries(SEPET).map(([id, q]) => ({ u: urun(id), q })).filter(x => x.u && x.u.stok > 0).map(x => ({ ...x, q: Math.min(x.q, x.u.stok) }));
+  function hesap() { const ks = kalemler(), ara = ks.reduce((a, k) => a + k.u.p * k.q, 0), kargo = !ks.length ? 0 : BILGI.ucretsizK && ara >= BILGI.ucretsizK ? 0 : BILGI.kargoK || 0; return { ks, ara, kargo, tot: ara + kargo, adet: ks.reduce((a, k) => a + k.q, 0) }; }
+  async function al(u) { const r = await fetch(u, { credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Bağlantı hatası'), j); return j; }
+
+  /* ---------- Yasal metinler (satıcı bilgileriyle doldurulur; hukukçunuza kontrol ettirin) ---------- */
+  function satici() { const s = BILGI.satici || {}; return 'Satıcı: ' + (s.unvan || BILGI.magaza) + '\nAdres: ' + (s.adres || '') + '\nTelefon: ' + (s.tel || '') + '\nE-posta: ' + (s.eposta || '') + (s.vkn ? '\nVergi dairesi / no: ' + (s.vd || '') + ' ' + s.vkn : '') + (s.mersis ? '\nMERSİS no: ' + s.mersis : ''); }
+  function aliciMetni() { const f = FORM; return 'Alıcı: ' + ((f.ad || '') + ' ' + (f.soyad || '')).trim() + '\nAdres: ' + [f.adres, f.ilce, f.il].filter(Boolean).join(', ') + '\nTelefon: ' + (f.tel || '') + '\nE-posta: ' + (f.eposta || ''); }
+  function sepetMetni() { const h = hesap(); return h.ks.map(k => '• ' + k.u.n + (k.u.v ? ' (' + k.u.v + ')' : '') + ' × ' + k.q + ' = ' + TL(k.u.p * k.q)).join('\n') + '\nKargo: ' + (h.kargo ? TL(h.kargo) : 'Ücretsiz') + '\nToplam (KDV dahil): ' + TL(h.tot); }
+  const METIN = {
+    onbilgi: () => ['ÖN BİLGİLENDİRME FORMU', satici(), aliciMetni(), 'Ürünler ve fiyatlar:\n' + sepetMetni(),
+      'Ödeme: Kredi/banka kartı ile iyzico güvenli ödeme sayfası üzerinden. Kart bilgileriniz satıcıya iletilmez.',
+      'Teslimat: Sipariş, ödemenin onaylanmasından sonra en geç ' + (BILGI.sure || '3 iş günü') + ' içinde kargoya verilir; yasal teslim süresi 30 gündür.',
+      'Cayma hakkı: Ürünü teslim aldığınız tarihten itibaren 14 gün içinde gerekçe göstermeden cayma hakkınız vardır. Cayma bildiriminizi yukarıdaki e-posta ya da telefona iletebilirsiniz. Ölçüye göre hazırlanan, kişiye özel üretilen ve hijyen gereği ambalajı açılmış iç giyim/bebek ürünlerinde cayma hakkı yoktur (Mesafeli Sözleşmeler Yönetmeliği m.15).',
+      'İade: Cayma bildiriminden itibaren 14 gün içinde ödeme, ödemenin yapıldığı karta iade edilir. Ürün, cayma bildiriminden itibaren 10 gün içinde satıcıya gönderilmelidir.',
+      'Şikâyet ve itirazlar için Tüketici Hakem Heyeti ve Tüketici Mahkemelerine başvurabilirsiniz.'].join('\n\n'),
+    mesafeli: () => ['MESAFELİ SATIŞ SÖZLEŞMESİ', 'Madde 1 – Taraflar\n' + satici() + '\n\n' + aliciMetni(),
+      'Madde 2 – Konu\nİşbu sözleşme, alıcının satıcıya ait internet sitesinden elektronik ortamda siparişini verdiği aşağıdaki ürünlerin satışı ve teslimi ile ilgili olarak 6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği hükümleri gereğince tarafların hak ve yükümlülüklerini düzenler.',
+      'Madde 3 – Ürünler\n' + sepetMetni(),
+      'Madde 4 – Teslimat\nÜrünler alıcının bildirdiği adrese kargo ile gönderilir. Teslim süresi yasal 30 günü geçemez. Kargo ücreti yukarıda belirtilmiştir.',
+      'Madde 5 – Cayma hakkı\nAlıcı, ürünü teslim aldığı günden itibaren 14 gün içinde cayma hakkını kullanabilir. Ölçüye göre hazırlanan veya kişiye özel ürünlerde cayma hakkı yoktur.',
+      'Madde 6 – Uyuşmazlık\nUyuşmazlıklarda, Ticaret Bakanlığınca ilan edilen parasal sınırlar dahilinde Tüketici Hakem Heyetleri ve Tüketici Mahkemeleri yetkilidir.',
+      'Madde 7 – Yürürlük\nAlıcı, siparişi onaylamakla bu sözleşmenin tüm koşullarını kabul etmiş sayılır. Sözleşme, sipariş tarihinde elektronik ortamda kurulmuştur.'].join('\n\n'),
+    kvkk: () => ['KİŞİSEL VERİLERİN KORUNMASI AYDINLATMA METNİ', 'Veri sorumlusu: ' + ((BILGI.satici || {}).unvan || BILGI.magaza),
+      'Ad, soyad, telefon, e-posta, adres ve (verdiyseniz) T.C. kimlik numaranız; siparişinizin alınması, ödemenin yapılması, faturalandırma, kargoya teslim ve sipariş hakkında bilgilendirme amaçlarıyla, sözleşmenin kurulması ve ifası ile hukuki yükümlülüklerin yerine getirilmesi hukuki sebeplerine dayanarak işlenir.',
+      'Verileriniz yalnızca bu amaçlarla ödeme kuruluşu (iyzico), kargo firması ve yasal olarak yetkili kurumlarla paylaşılır. Kart bilgileriniz tarafımızca görülmez ve saklanmaz.',
+      'KVKK m.11 kapsamındaki haklarınız (bilgi talep etme, düzeltme, silme, itiraz) için yukarıdaki iletişim bilgilerinden bize ulaşabilirsiniz.'].join('\n\n'),
+    iade: () => ['İADE VE CAYMA', 'Teslim aldığınız tarihten itibaren 14 gün içinde ürünü kullanılmamış ve yeniden satılabilir halde iade edebilirsiniz. İade için ' + ((BILGI.satici || {}).eposta || '') + ' adresine ya da ' + ((BILGI.satici || {}).tel || '') + ' numarasına sipariş numaranızla yazın. Ücret iadesi, ürün bize ulaştıktan sonra en geç 14 gün içinde kartınıza yapılır. Ölçüye göre dikilen perde ve kişiye özel ürünler iade edilemez.'].join('\n\n')
+  };
+  const BASLIK = { onbilgi: 'Ön bilgilendirme formu', mesafeli: 'Mesafeli satış sözleşmesi', kvkk: 'KVKK aydınlatma metni', iade: 'İade ve cayma' };
+
+  /* ---------- Görünüm ---------- */
+  function ust() { const h = hesap(); return (BILGI.test ? '<div class="test">Deneme modu: kartınızdan para çekilmez.</div>' : '') + `<header><div class="hd"><div class="brand" data-x="ana">${esc(BILGI.magaza.toLocaleUpperCase('tr'))}</div><button class="cartb" data-x="sepet" aria-label="Sepet">Sepet<i>${h.adet}</i></button></div></header>`; }
+  function alt() { const s = BILGI.satici || {}; return `<footer><div class="ft"><b style="color:var(--ink)">${esc(s.unvan || BILGI.magaza)}</b><div>${esc(s.adres || '')}</div><div>${esc([s.tel, s.eposta].filter(Boolean).join(' · '))}</div>${s.vkn ? `<div>Vergi no: ${esc(s.vkn)}${s.mersis ? ' · MERSİS: ' + esc(s.mersis) : ''}</div>` : ''}<div>${Object.keys(BASLIK).map(k => `<button data-x="metin" data-k="${k}">${BASLIK[k]}</button>`).join(' · ')}</div><div>Ödemeler iyzico güvencesiyle alınır. Kart bilgileriniz bize ulaşmaz.</div></div></footer>`; }
+  function kart(u) { return `<article class="card"><button class="im" data-x="urun" data-id="${esc(u.id)}" aria-label="${esc(u.n)}" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></button><div class="in"><h3>${esc(u.n)}</h3>${u.v ? `<div class="mut">${esc(u.v)}</div>` : ''}<div class="pr">${TL(u.p)}</div>${u.stok <= 0 ? '<div class="sold">Tükendi</div>' : u.stok <= 3 ? `<div class="few">Son ${u.stok} adet</div>` : ''}<button class="btn a" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button></div></article>`; }
+  function liste() {
+    const kats = [...new Set(URUN.map(u => u.cat).filter(Boolean))], q = Q.toLocaleLowerCase('tr'), xs = URUN.filter(u => (!KAT || u.cat === KAT) && (!q || (u.n + ' ' + u.v).toLocaleLowerCase('tr').includes(q)));
+    return `<input class="srch" type="search" placeholder="Ürün ara" aria-label="Ürün ara" value="${esc(Q)}" data-q="1">${kats.length > 1 ? `<div class="chips"><button data-x="kat" data-k="" aria-pressed="${!KAT}">Tümü</button>${kats.map(k => `<button data-x="kat" data-k="${esc(k)}" aria-pressed="${KAT === k}">${esc(k)}</button>`).join('')}</div>` : ''}
+      ${BILGI.ucretsizK ? `<p class="mut" style="margin:10px 0 0">${TL(BILGI.ucretsizK)} ve üzeri siparişlerde kargo ücretsiz.</p>` : ''}<div class="grid">${xs.map(kart).join('') || `<p class="empty">${URUN.length ? 'Aradığınız ürün bulunamadı.' : 'Henüz satışta ürün yok.'}</p>`}</div>`;
+  }
+  function sepetPaneli() {
+    const h = hesap();
+    return `<h2>Sepetim<button data-x="kapat" aria-label="Kapat">×</button></h2>${h.ks.length ? h.ks.map(k => `<div class="row">${okImg(k.u.img) ? `<img src="${k.u.img}" alt="">` : '<div class="ph"></div>'}<div style="flex:1"><div style="font-weight:600">${esc(k.u.n)}</div><div class="mut">${esc(k.u.v)} · ${TL(k.u.p)}</div></div><div class="qty"><button data-x="az" data-id="${esc(k.u.id)}" aria-label="Azalt">−</button><b>${k.q}</b><button data-x="ekle" data-id="${esc(k.u.id)}" aria-label="Arttır" ${k.q >= k.u.stok ? 'disabled' : ''}>+</button></div></div>`).join('') +
+      `<div style="margin-top:12px"><div class="tot"><span>Ara toplam</span><span>${TL(h.ara)}</span></div><div class="tot"><span>Kargo</span><span>${h.kargo ? TL(h.kargo) : 'Ücretsiz'}</span></div><div class="tot b"><span>Toplam</span><span>${TL(h.tot)}</span></div></div>
+      ${BILGI.odeme ? '<button class="btn a w" style="margin-top:12px" data-x="odeme">Ödemeye geç</button>' : '<p class="err">Kartla ödeme şu an kapalı.</p>'}` : '<p class="empty">Sepetiniz boş.</p>'}`;
+  }
+  const alan = (n, l, t, x) => `<label class="f"><span>${l}</span><input name="${n}" ${t || ''} value="${esc(FORM[n] || '')}" ${x || ''}></label>`;
+  function odemePaneli() {
+    const h = hesap();
+    return `<h2>Teslimat ve ödeme<button data-x="sepet" aria-label="Geri">‹</button></h2><form id="of" novalidate>
+      <div class="two">${alan('ad', 'Ad', 'autocomplete="given-name" required')}${alan('soyad', 'Soyad', 'autocomplete="family-name" required')}</div>
+      <div class="two">${alan('tel', 'Cep telefonu', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" required')}${alan('eposta', 'E-posta', 'type="email" autocomplete="email" required')}</div>
+      <div class="two">${alan('il', 'İl', 'autocomplete="address-level1" required')}${alan('ilce', 'İlçe', 'autocomplete="address-level2" required')}</div>
+      <label class="f"><span>Açık adres</span><textarea name="adres" rows="3" autocomplete="street-address" required>${esc(FORM.adres || '')}</textarea></label>
+      ${alan('tc', 'T.C. kimlik no (isteğe bağlı, fatura için)', 'inputmode="numeric" maxlength="11"')}
+      <label class="f"><span>Sipariş notu (isteğe bağlı)</span><input name="not" maxlength="200" value="${esc(FORM.not || '')}"></label>
+      <div class="tot b"><span>Ödenecek tutar</span><span>${TL(h.tot)}</span></div>
+      <label class="chk"><input type="checkbox" name="onbilgi" ${FORM.onbilgi ? 'checked' : ''}><span><button type="button" class="lnk" data-x="metin" data-k="onbilgi" style="border:0;background:none;color:var(--acc);padding:0;text-decoration:underline;cursor:pointer">Ön bilgilendirme formunu</button> okudum, onaylıyorum.</span></label>
+      <label class="chk"><input type="checkbox" name="mesafeli" ${FORM.mesafeli ? 'checked' : ''}><span><button type="button" data-x="metin" data-k="mesafeli" style="border:0;background:none;color:var(--acc);padding:0;text-decoration:underline;cursor:pointer">Mesafeli satış sözleşmesini</button> okudum, onaylıyorum.</span></label>
+      <label class="chk"><input type="checkbox" name="kvkk" ${FORM.kvkk ? 'checked' : ''}><span><button type="button" data-x="metin" data-k="kvkk" style="border:0;background:none;color:var(--acc);padding:0;text-decoration:underline;cursor:pointer">KVKK aydınlatma metnini</button> okudum.</span></label>
+      ${HATA ? `<div class="err" role="alert">${esc(HATA)}</div>` : ''}
+      <button class="btn a w" type="submit" ${GONDER ? 'disabled' : ''}>${GONDER ? 'Ödeme sayfası açılıyor…' : 'Kartla öde (iyzico)'}</button>
+      <p class="mut" style="text-align:center">Kart bilgilerinizi iyzico’nun güvenli sayfasında gireceksiniz.</p></form>`;
+  }
+  function urunPaneli() { const u = urun(SECILI); if (!u) return ''; return `<h2>${esc(u.n)}<button data-x="kapat" aria-label="Kapat">×</button></h2><div class="pd"><div class="im" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></div><div>${u.v ? `<p class="mut">${esc(u.v)}</p>` : ''}<div class="pr" style="font-size:24px">${TL(u.p)}</div>${u.stok <= 0 ? '<p class="sold">Tükendi</p>' : u.stok <= 3 ? `<p class="few">Son ${u.stok} adet</p>` : '<p class="mut">Stokta</p>'}${u.acik ? `<p>${esc(u.acik)}</p>` : ''}<button class="btn a w" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button><p class="mut">Kargoya veriliş: ${esc(BILGI.sure || '1–3 iş günü')}</p></div></div>`; }
+  function sonuc() {
+    const h = location.hash, s = h.match(/^#siparis=([A-Za-z0-9\-]+)/), e = h.match(/^#odeme=(.*)$/);
+    if (s) { if (!sessionStorage.getItem('marifa.temiz.' + s[1])) { SEPET = {}; sepetKaydet(); try { sessionStorage.setItem('marifa.temiz.' + s[1], '1'); } catch (x) {} } return `<div class="okb"><h2 style="margin-top:0">Siparişiniz alındı 🎉</h2><p>Sipariş numaranız: <b>${esc(s[1])}</b></p><p>Ödemeniz onaylandı. Siparişiniz hazırlanıp kargoya verildiğinde size SMS ile bilgi vereceğiz.</p><button class="btn" data-x="ana">Alışverişe devam et</button></div>`; }
+    if (e) { let m = ''; try { m = decodeURIComponent(e[1]); } catch (x) {} return `<div class="okb" style="background:#fdecea;color:var(--bad)"><h2 style="margin-top:0">Ödeme tamamlanamadı</h2><p>${esc(m && m !== 'hata' ? m : 'Kartınızdan para çekilmedi. Lütfen tekrar deneyin ya da başka bir kart kullanın.')}</p><button class="btn" data-x="sepet">Sepete dön</button></div>`; }
+    return '';
+  }
+  function ciz() {
+    if (!BILGI) return;
+    document.title = BILGI.magaza + ' · Online mağaza';
+    const sc = sonuc(); let pn = '';
+    if (PANEL === 'sepet') pn = sepetPaneli(); else if (PANEL === 'odeme') pn = odemePaneli(); else if (PANEL === 'urun') pn = urunPaneli(); else if (PANEL.startsWith('metin:')) { const k = PANEL.slice(6); pn = `<h2>${BASLIK[k]}<button data-x="${FORM._geri || 'kapat'}" aria-label="Kapat">×</button></h2><div class="doc">${esc(METIN[k]())}</div>`; }
+    const odak = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.q, pos = odak ? document.activeElement.selectionStart : 0;
+    app.innerHTML = ust() + `<main>${sc || liste()}</main>` + alt() + (pn ? `<div class="ov" data-x="disari"><div class="pn${PANEL === 'urun' || PANEL.startsWith('metin:') ? ' md' : ''}" role="dialog" aria-modal="true">${pn}</div></div>` : '');
+    if (odak) { const i = $('[data-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }
+  }
+  function formAl() { const f = $('#of'); if (!f) return; for (const el of f.elements) if (el.name) FORM[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
+    if (x === 'disari' && e.target !== b) return;
+    if (PANEL === 'odeme') formAl();
+    if (x === 'ana') { location.hash = ''; PANEL = ''; } else if (x === 'sepet') { if (location.hash.startsWith('#odeme=')) location.hash = ''; PANEL = 'sepet'; HATA = ''; }
+    else if (x === 'kapat' || x === 'disari') PANEL = '';
+    else if (x === 'kat') KAT = b.dataset.k;
+    else if (x === 'urun') { SECILI = b.dataset.id; PANEL = 'urun'; }
+    else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok <= 0) return; SEPET[u.id] = Math.min(u.stok, (SEPET[u.id] || 0) + 1); sepetKaydet(); if (PANEL !== 'sepet') PANEL = 'sepet'; }
+    else if (x === 'az') { const id = b.dataset.id; SEPET[id] = (SEPET[id] || 0) - 1; if (SEPET[id] <= 0) delete SEPET[id]; sepetKaydet(); }
+    else if (x === 'odeme') { PANEL = 'odeme'; HATA = ''; }
+    else if (x === 'metin') { e.preventDefault(); FORM._geri = PANEL === 'odeme' ? 'odemeye' : 'kapat'; PANEL = 'metin:' + b.dataset.k; }
+    else if (x === 'odemeye') PANEL = 'odeme';
+    ciz();
+  });
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.q) { Q = e.target.value; ciz(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PANEL) { if (PANEL === 'odeme') formAl(); PANEL = PANEL.startsWith('metin:') && FORM._geri === 'odemeye' ? 'odeme' : ''; ciz(); } });
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'of') return; e.preventDefault(); formAl(); if (GONDER) return;
+    const h = hesap(); if (!h.ks.length) { HATA = 'Sepetiniz boş.'; return ciz(); }
+    GONDER = true; HATA = ''; ciz();
+    try {
+      const r = await fetch('/api/site/odeme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-MRF': '1' }, body: JSON.stringify({ sepet: h.ks.map(k => ({ id: k.u.id, q: k.q })), musteri: { ad: FORM.ad, soyad: FORM.soyad, tel: FORM.tel, eposta: FORM.eposta, il: FORM.il, ilce: FORM.ilce, adres: FORM.adres, tc: FORM.tc, not: FORM.not }, onay: { onbilgi: !!FORM.onbilgi, mesafeli: !!FORM.mesafeli, kvkk: !!FORM.kvkk } }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) { HATA = j.error || 'Ödeme başlatılamadı.'; GONDER = false; if (r.status === 409) yukle(); return ciz(); }
+      if (!/^https:\/\//.test(j.url)) throw new Error('Ödeme adresi geçersiz');
+      location.href = j.url;
+    } catch (x) { HATA = 'Bağlantı hatası, lütfen tekrar deneyin.'; GONDER = false; ciz(); }
+  });
+  window.addEventListener('hashchange', () => { PANEL = ''; ciz(); });
+  window.addEventListener('pageshow', ev => { if (ev.persisted) { GONDER = false; ciz(); } });
+
+  async function yukle() {
+    try { const [b, u] = await Promise.all([al('/api/site/bilgi'), al('/api/site/urunler')]); BILGI = b; URUN = u.urunler || []; ciz(); }
+    catch (e) { app.innerHTML = `<p class="empty">${e.kapali ? 'Online mağazamız şu an kapalı. Lütfen daha sonra tekrar deneyin.' : 'Mağaza şu an açılamadı. Lütfen sayfayı yenileyin.'}</p>`; }
+  }
+  yukle(); setInterval(() => { if (!PANEL && !document.hidden) al('/api/site/urunler').then(u => { URUN = u.urunler || []; ciz(); }).catch(() => {}); }, 120e3);
+})();

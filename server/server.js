@@ -116,6 +116,7 @@ function canRead(se, p, d) {
   if (c === 'photos') return x.isStaff || x.isTailor || x.isScreen;
   if (c === 'leases') return x.isStaff;
   if (c === 'basvuru') return x.isStaff;
+  if (c === 'online') return x.isStaff; // yalnızca sunucu yazar (online.js)
   if (ADMIN_C.includes(c)) return x.isAdmin;
   if (SET_C.includes(c)) return x.isStaff || (x.isScreen && ['settings', 'camps', 'media'].includes(c));
   if (DAILY_C.includes(c) || ['products', 'gifttix', 'credits', 'referrals', 'proofs', 'vouchers', 'coupons'].includes(c)) return x.isStaff;
@@ -296,10 +297,14 @@ const meOut = se => ({ uid: se.uid, email: se.email, emailVerified: true, mfa: s
 
 async function api(req, res, u) {
   const p = u.pathname, M = req.method;
+  // iyzico dönüşü müşterinin tarayıcısından gelen form gönderimidir (X-MRF taşımaz); sonuç iyzico'dan ayrıca doğrulanır
+  if (p === '/api/site/iyzico' && M === 'POST' && onlineApi) { try { return await onlineApi.site(req, res, u); } catch (e) { return send(res, 500, { error: 'internal' }); } }
   if (M !== 'GET' && req.headers['x-mrf'] !== '1') return send(res, 403, { error: 'csrf' }); // başka sitelerden gelen isteklere karşı
   const se = sessionOf(req);
   try {
     if (p.startsWith('/api/sms/') && smsApi) return smsApi(req, res, u, se);
+    if (p.startsWith('/api/site/') && onlineApi) return onlineApi.site(req, res, u);
+    if (p.startsWith('/api/online/') && onlineApi) return onlineApi.personel(req, res, u, se);
     if (p.startsWith('/api/basvuru/') && basvuruApi) return basvuruApi(req, res, u, se);
     if ((p === '/api/kur' || p.startsWith('/api/trendyol/')) && araclarApi) return araclarApi(req, res, u, se);
     if ((p.startsWith('/api/yedek/') || p.startsWith('/api/drive/') || p.startsWith('/api/guncelleme/')) && yedekApi) return yedekApi(req, res, u, se);
@@ -393,7 +398,7 @@ async function api(req, res, u) {
   } catch (e) { log('API hatası', p, e && e.message); return send(res, 500, { error: 'internal' }); }
 }
 const PEND = new Map();
-let yedekApi = null, araclarApi = null, basvuruApi = null, smsApi = null, smsGonder = null;
+let yedekApi = null, araclarApi = null, basvuruApi = null, smsApi = null, smsGonder = null, smsCfg = null, tyApi = null, onlineApi = null;
 const safeEq = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 let afterLocal = () => {}, syncState = () => ({ mode: CFG.mode }), repl = (req, res) => send(res, 404, { error: 'not-found' }), relayAI = async () => [503, { error: 'Yapay zekâ yok' }];
 require('./esitleme.js')({ CFG, DATA, DOCS, TOMB, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, getVer: () => VER, serverWrite, send, headers, body, sha, safeEq, log, now, clone, ai: (b) => aiLocal(b), aiChat: (b) => aiChat(null, b, true), hooks: h => { afterLocal = h.afterLocal || afterLocal; syncState = h.syncState || syncState; repl = h.repl || repl; relayAI = h.relayAI || relayAI; authChanged = h.authChanged || authChanged; } });
@@ -420,6 +425,7 @@ function handler(req, res) {
     if (u.pathname === '/api/stream' && u.searchParams.get('t')) req.__qt = u.searchParams.get('t').replace(/[^A-Za-z0-9_-]/g, '');
     return api(req, res, u);
   }
+  if (u.pathname === '/' && onlineApi && onlineApi.kok(req.headers.host)) u.pathname = '/site.html'; // site alan adı: kök adreste mağaza sitesi açılır
   if (!req.socket.encrypted && !CFG.behindProxy && !isLocal(req) && SECURE) { const h = String(req.headers.host || '').replace(/:\d+$/, ''); res.writeHead(301, { Location: 'https://' + h + ':' + CFG.httpsPort + req.url }); return res.end(); }
   return stat(req, res, u);
 }
@@ -440,8 +446,9 @@ log('MARİFA hazır.');
 log('Bu bilgisayarda:  http://localhost:' + CFG.httpPort);
 if (SECURE) ips.forEach(ip => log('Telefon/tablet:   https://' + ip + ':' + CFG.httpsPort));
 else log('Ağdan erişim kapalı (sertifika yok). Telefonlar için kur.bat ile sertifika oluşturun.');
-require('./sms.js')({ DATA, DOCS, send, body, ctx, serverAudit, expose: f => { smsGonder = f; }, hook: h => { smsApi = h; } });
+require('./sms.js')({ DATA, DOCS, send, body, ctx, serverAudit, expose: (f, c) => { smsGonder = f; smsCfg = c; }, hook: h => { smsApi = h; } });
 require('./basvuru.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, secure: () => !!SECURE, hook: h => { basvuruApi = h; } });
-require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, hook: h => { araclarApi = h; } });
+require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, expose: t => { tyApi = t; }, hook: h => { araclarApi = h; } });
+require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, sms: () => smsGonder, smsCfg: () => smsCfg && smsCfg(), ty: () => tyApi, hook: h => { onlineApi = h; } });
 require('./yedek.js')({ CFGFILE: process.env.MARIFA_CONFIG || path.join(ROOT, 'ayar.json'), CFG, DOCS, TOMB, DATA, BK, SURUM, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, serverWrite, serverAudit, compact, send, body, ctx, sha, safeEq, log, now, isLocal, getVer: () => VER, setDocs: (docs, tomb) => { DOCS.clear(); for (const [k, v] of Object.entries(docs)) DOCS.set(k, v); TOMB.clear(); for (const [k, v] of Object.entries(tomb || {})) TOMB.set(k, v); VER = Math.max(VER, ...[...DOCS.values()].map(x => x.v || 0), 0) + 1; compact(); }, hook: h => { yedekApi = h; } });
 module.exports = { canRead, canWrite, commit, DOCS };

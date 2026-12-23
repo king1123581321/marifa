@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<title>Online mağaza</title>
+<link rel="icon" href="favicon.ico">
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--ink:#1d1b19;--sub:#6f6a64;--line:#e7e2dc;--acc:#8a4b2a;--acc2:#6d3a1f;--ok:#2f7d4f;--bad:#b3261e;--r:14px}
+*{box-sizing:border-box}html,body{margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}a{color:var(--acc)}
+header{position:sticky;top:0;z-index:5;background:rgba(246,244,241,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hd{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;letter-spacing:.06em;font-size:19px;flex:1;cursor:pointer}
+.cartb{position:relative;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
+.cartb i{font-style:normal;background:var(--acc);color:#fff;border-radius:999px;padding:0 7px;margin-left:6px;font-size:13px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 40px}
+.test{background:#fff3cd;color:#664d03;text-align:center;padding:6px;font-size:14px}
+.srch{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;white-space:nowrap;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:12px}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+.card .im{aspect-ratio:1;background:#eee center/cover no-repeat;cursor:pointer;border:0;padding:0;width:100%}
+.card .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card h3{font-size:15px;margin:0;font-weight:600}.mut{color:var(--sub);font-size:13px}.pr{font-weight:800;font-size:17px;margin-top:auto}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+.btn.a{background:var(--acc)}.btn.a:hover{background:var(--acc2)}.btn.l{background:var(--card);color:var(--ink);border:1px solid var(--line)}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.w{width:100%}
+.sold{color:var(--bad);font-weight:600;font-size:13px}.few{color:#a15c00;font-size:13px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;justify-content:flex-end}
+.pn{background:var(--bg);width:min(480px,100%);height:100%;overflow:auto;padding:18px;box-shadow:-6px 0 30px rgba(0,0,0,.15)}
+.md{margin:auto;width:min(720px,94%);max-height:92%;height:auto;border-radius:18px}
+.pn h2{margin:0 0 12px;display:flex;align-items:center;gap:10px}.pn h2 button{margin-left:auto;border:0;background:none;font-size:26px;cursor:pointer;line-height:1}
+.row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.row img,.row .ph{width:58px;height:58px;border-radius:10px;object-fit:cover;background:#eee}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.tot{display:flex;justify-content:space-between;padding:6px 0}.tot.b{font-weight:800;font-size:18px}
+label.f{display:block;margin:10px 0}label.f span{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+label.f input,label.f textarea,label.f select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px}.chk input{margin-top:3px;width:18px;height:18px;flex:none}
+.err{color:var(--bad);font-weight:600;margin:10px 0}.okb{background:#e7f4ec;color:var(--ok);border-radius:var(--r);padding:20px;text-align:center}
+.pd{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pd .im{aspect-ratio:1;border-radius:14px;background:#eee center/cover no-repeat}
+.doc{font-size:14px;white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;border:1px solid var(--line)}
+footer{border-top:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}footer .ft{max-width:1100px;margin:0 auto;padding:18px 16px;display:grid;gap:8px}
+footer button{border:0;background:none;color:var(--acc);padding:0;cursor:pointer;text-decoration:underline;font-size:13px}
+.empty{text-align:center;color:var(--sub);padding:40px 0}
+@media(max-width:620px){.pd{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app"><p class="empty">Yükleniyor…</p></div>
+<script src="site.js"></script>
+</body>
+</html>

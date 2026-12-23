@@ -61,3 +61,4 @@ Bellek: Oracle'da yapay zekâ modeli de çalışıyor; araçları kurmadan önce
 | 30 | **whisper.cpp** | İnternetsiz Türkçe sesli komut (mevcut sesli komutun yerel yedeği) | Mağaza bilgisayarında; küçük model (base/small) |
 
 - ✅ Modül 33: WhatsApp + Netgsm SMS gönderimi, kayıt formu bağlantısını telefona gönderme, taksitli satış bilgi fişi, telefondan uzaktan sözleşme imzası (imza.html). Netgsm bilgileri Ayarlar › Netgsm SMS'ten girilir.
+- ✅ Modül 34: İnternet sitesi (site.html, iyzico ile kartla ödeme), ürünleri siteye ekleme (yeni üründe sorulur, toplu seçim), Online siparişler bölümü (site + Trendyol), WhatsApp/SMS + Netgsm sesli arama bildirimi, Paketlendi/Kargoya teslim edildi, kapanmayan uyarı, her sabah 09:00 kargo listesi.

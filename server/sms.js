@@ -30,7 +30,7 @@ module.exports = function (X) {
     const code = String(r.j.code || ''); if (code !== '00') throw new Error('Netgsm: ' + (HATA[code] || 'hata ' + (code || r.status)));
     return { jobid: r.j.jobid || '' };
   }
-  X.expose(gonder);
+  X.expose(gonder, () => C);
 
   X.hook(async (req, res, u, se) => {
     const p = u.pathname, M = req.method, x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null;

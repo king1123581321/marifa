@@ -9,7 +9,7 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 | `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app15.js`, `fb.js` (çok kullanıcılı katman), `*head.html` |
 | `kaynak/yerel/` | Yerel/bulut sunucuya bağlanan katman (`yerel.js`, `yerel-sdk.js`) |
 | `kaynak/firebase/` | Firebase sürümü: `firestore.rules`, `functions/index.js`, vitrin/fiyat sayfaları |
-| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt) |
+| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt), `sms.js` (Netgsm), `online.js` (internet sitesi, iyzico, Trendyol siparişleri, bildirimler) |
 | `electron/` | Windows/Mac uygulaması |
 | `scripts/` | `derle.py` (arayüzü derler), `mobil-hazirla.js`, `android-yama.js`, `surum.js`, `vendor.js` |
 | `web/` | **Derleme çıktısı – elle düzenleme.** `python3 scripts/derle.py` üretir |
