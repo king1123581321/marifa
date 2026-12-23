@@ -59,3 +59,5 @@ Bellek: Oracle'da yapay zekâ modeli de çalışıyor; araçları kurmadan önce
 | 28 | **trendyol-api** (myazarc/trendyol-api) veya doğrudan Trendyol Satıcı API | Ürün/stok: mağazada satılınca Trendyol stoğu düşsün | Satıcı ID + API anahtarı Ayarlar'da şifreli; Trendyol fiyat güncellemesi barkod başına günde 1 kez |
 | 29 | **SheetJS (xlsx)** | Toptancı fiyat listesi (.xlsx/.xls/.csv) içe aktarma, toplu ürün girişi | Önizleme + onay ekranı; mevcut ürünle barkoddan eşleştir |
 | 30 | **whisper.cpp** | İnternetsiz Türkçe sesli komut (mevcut sesli komutun yerel yedeği) | Mağaza bilgisayarında; küçük model (base/small) |
+
+- ✅ Modül 33: WhatsApp + Netgsm SMS gönderimi, kayıt formu bağlantısını telefona gönderme, taksitli satış bilgi fişi, telefondan uzaktan sözleşme imzası (imza.html). Netgsm bilgileri Ayarlar › Netgsm SMS'ten girilir.

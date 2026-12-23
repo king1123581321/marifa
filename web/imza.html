@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Sözleşme imzası</title>
+<style>
+:root{--blue:#0a84ff;--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--red:#d70015;--green:#248a3d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+main{max-width:620px;margin:0 auto}h1{font-size:26px;margin:4px 0}h2{font-size:18px;margin:0 0 10px}.muted{color:var(--muted)}
+.card{background:var(--card);border-radius:18px;padding:18px;margin:14px 0}table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 4px;border-bottom:1px solid #eee;vertical-align:top}td.r{text-align:right;white-space:nowrap}tr.t td{font-weight:700;border-bottom:0}
+.metin{white-space:pre-wrap;font-size:14px;max-height:40vh;overflow:auto;background:#f5f5f7;border-radius:12px;padding:12px}
+canvas{width:100%;height:200px;border:2px dashed #c7c7cc;border-radius:14px;background:#fff;touch-action:none;display:block}
+input{width:100%;font:inherit;padding:13px 14px;border:1px solid #d2d2d7;border-radius:12px}.chk{display:flex;gap:12px;margin:14px 0;font-size:15px}.chk input{width:24px;height:24px;flex:none}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:600 18px system-ui}button.s{background:#e5e5ea;color:var(--text);padding:10px;font-size:15px;width:auto}button:disabled{opacity:.5}
+.err{color:var(--red);min-height:22px;margin:8px 0;font-size:15px}.ok{color:var(--green)}.hide{display:none}
+</style></head><body><main>
+<p class="muted" id="mg">Mağaza</p><h1 id="bas">Taksit sözleşmesi</h1>
+<div id="hata" class="card hide"><p id="hataT"></p></div>
+<div id="icerik" class="hide">
+ <div class="card"><p class="muted" id="ust"></p><table id="tab"></table></div>
+ <div class="card"><h2>Taksit planı</h2><table id="tak"></table></div>
+ <div class="card"><h2>Sözleşme</h2><div class="metin" id="metin"></div>
+  <label class="chk"><input type="checkbox" id="onay"> <span>Sözleşmeyi, ürün listesini ve taksit planını okudum, kabul ediyorum.</span></label></div>
+ <div class="card"><h2>İmza</h2>
+  <label><span class="muted">Ad soyad</span><input id="ad" autocomplete="name"></label>
+  <p class="muted" style="margin:12px 0 6px">Parmağınızla aşağıdaki alana imzanızı atın.</p><canvas id="cv"></canvas>
+  <p style="text-align:right;margin:8px 0 0"><button class="s" id="sil" type="button">Temizle</button></p>
+  <div class="err" id="e"></div><button id="gonder" type="button">İmzala ve gönder</button></div>
+</div>
+<div id="son" class="card hide"><h2 class="ok">✓ İmzanız alındı</h2><p>Sözleşmeniz mağazaya iletildi. Bu sayfayı kapatabilirsiniz.</p></div>
+</main><script src="imza.js"></script></body></html>

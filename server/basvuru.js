@@ -18,7 +18,7 @@ module.exports = function (X) {
   // Kaba kuvvete karşı: IP başına dakikada en fazla 30 genel istek
   const HIT = new Map();
   const limit = ip => { const n = Date.now(), a = (HIT.get(ip) || []).filter(t => n - t < 60e3); a.push(n); HIT.set(ip, a); return a.length > 30; };
-  setInterval(() => { HIT.clear(); const n = Date.now(); for (const [id, d] of docs()) if (n - Date.parse(d.at || 0) > TUT) serverWrite('basvuru/' + id, null); }, 15 * 60e3);
+  setInterval(() => { HIT.clear(); const n = Date.now(); for (const [id, d] of docs()) if (n > Date.parse(d.exp || d.at || 0) + TUT) serverWrite('basvuru/' + id, null); }, 15 * 60e3);
 
   function adresler(req) {
     const port = CFG.httpsPort || 8443, out = [];
@@ -36,11 +36,28 @@ module.exports = function (X) {
       serverWrite('basvuru/' + id, { th: sha(t), st: 'bekle', at, exp: new Date(Date.now() + SURE).toISOString(), by: se.email || '', form: null, kod: '', deneme: 0 });
       return send(res, 200, { id, t, adresler: adresler(req), guvenli: X.secure() });
     }
+    /* ---- Personel: sözleşme için uzaktan imza bağlantısı ---- */
+    if (p === '/api/basvuru/imza-yeni' && M === 'POST') {
+      const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; if (!x || !x.isStaff) return send(res, 403, { error: 'Yetkiniz yok' });
+      const b = await body(req, 32768), o = (DOCS.get('orders/' + String(b.oid || '')) || {}).d; if (!o || o.type !== 'inst') return send(res, 404, { error: 'Taksitli satış bulunamadı' });
+      const kind = b.kind === 'imza-kefil' ? 'imza-kefil' : 'imza';
+      const t = crypto.randomBytes(24).toString('hex'), id = crypto.randomBytes(6).toString('hex');
+      serverWrite('basvuru/' + id, { tur: 'imza', th: sha(t), st: 'bekle', at: new Date().toISOString(), exp: new Date(Date.now() + 3 * 24 * 3600e3).toISOString(), oid: String(b.oid), kind, metin: temiz(b.metin, 6000), by: se.email || '',
+        satirlar: (Array.isArray(b.satirlar) ? b.satirlar : []).slice(0, 200).map(l => ({ ad: temiz(l.n, 160), mik: temiz(l.q, 30), tutar: Math.round(+l.t || 0) })) });
+      return send(res, 200, { id, t, adresler: adresler(req), guvenli: X.secure() });
+    }
     /* ---- Müşteri (girişsiz, yalnızca bağlantıdaki anahtarla) ---- */
     if (limit(ip)) return send(res, 429, { error: 'Çok fazla deneme. Bir dakika sonra tekrar deneyin.' });
     if (p === '/api/basvuru/ac' && M === 'GET') {
       const h = byToken(u.searchParams.get('t')); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });
       const [, d] = h, s = ayar(); if (Date.now() > Date.parse(d.exp) && d.st === 'bekle') return send(res, 410, { error: 'Bağlantının süresi doldu. Mağazadan yeni QR kod isteyin.' });
+      if (d.tur === 'imza') {
+        if (Date.now() > Date.parse(d.exp)) return send(res, 410, { error: 'Bağlantının süresi doldu. Mağazadan yeni bağlantı isteyin.' });
+        const o = (DOCS.get('orders/' + d.oid) || {}).d || {}, c = (DOCS.get('customers/' + o.cid) || {}).d || {};
+        return send(res, 200, { tur: 'imza', st: d.st, kind: d.kind, magaza: s.name || 'Mağaza', belge: { no: d.oid, tarih: o.date || '', musteri: c.name || '', kefil: o.guar ? o.guar.name : '', metin: d.metin,
+          satirlar: d.satirlar || [],
+          toplam: o.totalK || 0, pesinat: o.downK || 0, taksit: (o.inst || []).map(i => ({ vade: i.due, tutar: i.amt })) } });
+      }
       return send(res, 200, { st: d.st, magaza: s.name || 'Mağaza', metin: s.kvkkMetin || '', tel: d.form ? d.form.tel.slice(0, 4) + ' *** ** ' + d.form.tel.slice(-2) : '' });
     }
     if (p === '/api/basvuru/gonder' && M === 'POST') {
@@ -58,6 +75,20 @@ module.exports = function (X) {
       if (e.length) return send(res, 400, { error: e.join(' ') });
       const now = new Date().toISOString(), kod = String(crypto.randomInt(100000, 1000000));
       serverWrite('basvuru/' + id, { ...d, st: 'dolu', kod, deneme: 0, form: { ad, tel, tc, il, ilce, mah, adres, eposta, dogum, is, onay: { aydinlatma: now, wa: f.wa ? now : '', mkt: f.mkt ? now : '' }, ip: ip.replace(/^::ffff:/, ''), cihaz: temiz(req.headers['user-agent'], 160) } });
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/basvuru/imzala' && M === 'POST') {
+      const b = await body(req, 600000), h = byToken(b.t); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });
+      const [id, d] = h; if (d.tur !== 'imza') return send(res, 400, { error: 'Geçersiz istek' }); if (d.st !== 'bekle') return send(res, 409, { error: 'Sözleşme zaten imzalandı.' });
+      if (Date.now() > Date.parse(d.exp)) return send(res, 410, { error: 'Bağlantının süresi doldu.' });
+      const img = String(b.img || ''), ad = temiz(b.ad, 80);
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 500000 || img.length < 2000) return send(res, 400, { error: 'İmza alınamadı. Lütfen tekrar imzalayın.' });
+      if (ad.split(' ').filter(Boolean).length < 2) return send(res, 400, { error: 'Adınızı ve soyadınızı yazın.' });
+      if (!b.onay) return send(res, 400, { error: 'Sözleşmeyi okuduğunuzu onaylayın.' });
+      const at = new Date().toISOString();
+      serverWrite('proofs/' + crypto.randomBytes(8).toString('hex'), { oid: d.oid, kind: d.kind, img, at, by: 'Uzaktan imza: ' + ad, uid: '', uzak: { ad, ip: ip.replace(/^::ffff:/, ''), cihaz: temiz(req.headers['user-agent'], 160) } });
+      serverWrite('basvuru/' + id, { ...d, st: 'imzali', imzaAt: at, metin: '', satirlar: [] });
+      serverAudit(d.kind === 'imza-kefil' ? 'Kefil sözleşmeyi uzaktan imzaladı' : 'Taksit sözleşmesi uzaktan imzalandı', d.oid + ' · ' + ad);
       return send(res, 200, { ok: true });
     }
     if (p === '/api/basvuru/dogrula' && M === 'POST') {

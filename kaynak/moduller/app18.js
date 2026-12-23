@@ -15,11 +15,9 @@ const put32=put;put=async function(c,id,o){const old=c==='orders'?S.orders[id]:n
     if(yeni>0){PAYQ.set(o.cid,(PAYQ.get(o.cid)||0)+yeni);clearTimeout(PAYT);PAYT=setTimeout(payMsgFlush,900)}}}catch(e){}return r};
 function payText(cid,amt){const cu=S.customers[cid]||{},bal=custBal(cid),nx=nextInst(cid);
   return `Merhaba ${cu.name||''}, ${SET().name||'MARİFA'} olarak ${fD(today())} tarihli ${TL(amt)} ödemeniz alınmıştır. Teşekkür ederiz.\nKalan borcunuz: ${TL(bal)}`+(bal>0&&nx?`\nSonraki taksit: ${fD(nx.due)} · ${TL(nx.amt-nx.paid)}`:'')+(bal<=0?'\nTüm taksitleriniz tamamlanmıştır. 🎉':'')}
-function payMsgFlush(){const [cid,amt]=[...PAYQ.entries()][0]||[];PAYQ=new Map();if(!cid)return;const txt=payText(cid,amt),cu=S.customers[cid]||{},w=wa(cu.phone);
-  if(MSGC().after==='otomatik'&&w&&waOk(cid)){window.open('https://wa.me/'+w+'?text='+encodeURIComponent(txt),'_blank','noopener');return}
-  sheet('Ödeme bilgisi mesajı',`<p class="muted" style="margin-top:0">${esc(cu.name||'')} · ${esc(cu.phone||'telefon yok')}</p><pre style="white-space:pre-wrap;font:inherit;background:var(--fill);border-radius:12px;padding:12px">${esc(txt)}</pre>
-    ${!waOk(cid)?'<p class="muted">Müşterinin WhatsApp/SMS bilgilendirme onayı yok. Mesajı ancak onay alırsanız gönderin (Müşteri › Düzenle).</p>':''}
-    <div class="acts">${w&&waOk(cid)?`<a class="btn p" href="https://wa.me/${w}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp ile gönder</a><a class="btn" href="sms:+${w}?body=${encodeURIComponent(txt)}">SMS</a>`:''}<button type="button" class="btn s" data-a="copyTxt" data-t="${esc(txt)}">Kopyala</button></div>`,null)}
+function payMsgFlush(){const [cid,amt]=[...PAYQ.entries()][0]||[];PAYQ=new Map();if(!cid)return;const txt=payText(cid,amt),cu=S.customers[cid]||{},w=wa(cu.phone),kanal=MSGC().kanal||'wa';
+  if(MSGC().after==='otomatik'&&w&&waOk(cid)){if(kanal==='sms'&&smsOk()){smsGonder(cu.phone,txt,'odeme').then(()=>toast('Ödeme bilgisi SMS ile gönderildi.'),e=>toast(e.message,1))}else window.open('https://wa.me/'+w+'?text='+encodeURIComponent(txt),'_blank','noopener');return}
+  smsDurum().then(()=>msgSend({title:'Ödeme bilgisi mesajı',cid,phone:cu.phone,text:txt,tur:'odeme',ust:`<p class="muted" style="margin-top:0">${esc(cu.name||'')}</p>`}))}
 A.copyTxt=b=>{try{navigator.clipboard.writeText(b.dataset.t);toast('Kopyalandı')}catch(e){toast('Kopyalanamadı',1)}};
 
 /* ---- 2. Ödeme günü hatırlatıcısı ---- */
@@ -30,10 +28,11 @@ function remText(x){const cu=S.customers[x.o.cid]||{},rest=x.i.amt-x.i.paid;
   return `Merhaba ${cu.name||''}, ${SET().name||'MARİFA'} olarak ${x.late?`${fD(x.i.due)} vadeli ${TL(rest)} tutarındaki taksidinizin ödenmediğini hatırlatırız`:x.i.due===today()?`bugün ödemesi gereken ${TL(rest)} tutarındaki taksidinizi hatırlatırız`:`${fD(x.i.due)} tarihinde ödenecek ${TL(rest)} tutarındaki taksidinizi hatırlatırız`}.${typeof ibanLine==='function'?ibanLine():''} İyi günler dileriz.`}
 function remCard(){if(typeof ffOn==='function'&&!ffOn('m_hatirlat'))return '';const xs=dueList();if(!xs.length)return '';
   return `<div class="card" style="margin-top:16px"><h2>📅 Ödeme günü hatırlatıcısı <span class="muted" style="font-weight:400;font-size:14px">${xs.length} taksit</span></h2><div class="list">${xs.slice(0,30).map(x=>{const cu=S.customers[x.o.cid]||{},ok=waOk(x.o.cid)&&wa(cu.phone);
-    return `<div class="row"><div class="m"><div class="t">${esc(cu.name||'?')}</div><div class="d">${fD(x.i.due)} · ${TL(x.i.amt-x.i.paid)}${x.late?' · '+B('gecikti','b-bad'):x.i.due===today()?' · '+B('bugün','b-warn'):''}</div></div>${ok?`<button class="btn s" data-a="remSend" data-o="${esc(x.o.id)}" data-k="${x.k}">Hatırlat</button>`:'<span class="muted" style="font-size:13px">onay yok</span>'}</div>`}).join('')}</div>
+    return `<div class="row"><div class="m"><div class="t">${esc(cu.name||'?')}</div><div class="d">${fD(x.i.due)} · ${TL(x.i.amt-x.i.paid)}${x.late?' · '+B('gecikti','b-bad'):x.i.due===today()?' · '+B('bugün','b-warn'):''}</div></div>${ok?`<div style="display:flex;gap:6px"><button class="btn s" data-a="remSend" data-c="wa" data-o="${esc(x.o.id)}" data-k="${x.k}">WhatsApp</button>${smsOk()?`<button class="btn s" data-a="remSend" data-c="sms" data-o="${esc(x.o.id)}" data-k="${x.k}">SMS</button>`:''}</div>`:'<span class="muted" style="font-size:13px">onay yok</span>'}</div>`}).join('')}</div>
     <p class="muted" style="font-size:13px;margin:8px 0 0">Gönderilen hatırlatmalar işaretlenir; gecikenlere haftada en fazla bir kez hatırlatma önerilir.</p></div>`}
 A.remSend=async b=>{const o=S.orders[b.dataset.o],k=+b.dataset.k;if(!o||!o.inst[k])return;const x={o,i:o.inst[k],k,late:o.inst[k].due<today()},cu=S.customers[o.cid]||{};
-  window.open('https://wa.me/'+wa(cu.phone)+'?text='+encodeURIComponent(remText(x)),'_blank','noopener');
+  if((b.dataset.c||MSGC().kanal)==='sms'&&smsOk()){b.disabled=true;try{await smsGonder(cu.phone,remText(x),'hatirlatma');toast('Hatırlatma SMS ile gönderildi.')}catch(e){b.disabled=false;return toast(e.message,1)}}
+  else window.open('https://wa.me/'+wa(cu.phone)+'?text='+encodeURIComponent(remText(x)),'_blank','noopener');
   const y=clone(o);delete y.id;y.inst[k].hat=today();y.inst[k].hlog=[...(y.inst[k].hlog||[]),{at:nowISO(),by:SELLER||''}].slice(-10);await put32('orders',o.id,y);schedule()};
 const ozet32=V.ozet;V.ozet=()=>ozet32()+remCard();
 const vade32=V.vade;V.vade=()=>{const h=vade32(),c=remCard();if(!c)return h;const i=h.indexOf('<div class="card"');return i<0?h+c:h.slice(0,i)+c.replace('margin-top:16px','margin-bottom:16px')+h.slice(i)};
