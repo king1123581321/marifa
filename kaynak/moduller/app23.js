@@ -35,4 +35,4 @@ setTimeout(()=>{const ayar37=V.ayarlar;V.ayarlar=()=>{let h=ayar37();if(!ADMIN||
   return h};if(route()==='ayarlar')schedule()},0);
 // Online siparişler ekranında: kilit başka sunucudaysa uyarı
 const onl37=V.online;if(onl37)V.online=()=>{const h=onl37();if(!ADMIN||!KLT)return h;const u=['online','trendyol'].filter(k=>KLT[k]&&!KLT[k].bizde).map(k=>KLT_AD[k].split(' (')[0]+': '+KLT[k].sunucu);
-  return u.length?`<div class="card" style="background:#fff8e1;margin-bottom:12px"><b>Bu işler başka sunucuda çalışıyor:</b> ${esc(u.join(' · '))}. Siparişler oradan alınır; burada yalnızca görüntülenir.</div>`+h:h};
+  return u.length?`<div class="card" style="background:var(--warn-bg,#fff8e1);margin-bottom:12px"><b>Bu işler başka sunucuda çalışıyor:</b> ${esc(u.join(' · '))}. Siparişler oradan alınır; burada yalnızca görüntülenir.</div>`+h:h};

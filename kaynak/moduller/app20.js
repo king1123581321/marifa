@@ -45,7 +45,7 @@ V.online=()=>{if(!ONL())return '<div class="card"><p class="empty">Online sipari
   const d=OND||{},uy=[];
   if(ADMIN&&d.siteAcik===false)uy.push('İnternet sitesi kapalı.');if(ADMIN&&d.ty&&d.tySiparis===false)uy.push('Trendyol siparişleri çekilmiyor.');if(ADMIN&&d.tyHata)uy.push('Trendyol: '+d.tyHata);if(ADMIN&&d.sonHata&&Date.now()-Date.parse(d.sonHata.at)<864e5)uy.push('Son bildirim hatası: '+d.sonHata.m);
   return `<div class="bar">${SEG('onSeg',[['bekle','Kargo bekleyen ('+onBekleyen().length+')'],['kargo','Kargoya verilen'],['hepsi','Tümü']],sg)}<span class="sp"></span>${ADMIN&&d.ty?'<button class="btn s" data-a="onCek">Trendyol’u şimdi kontrol et</button>':''}${ADMIN?`<a class="btn s" target="_blank" rel="noopener" href="${esc(siteUrl())}">Siteyi aç</a>`:''}</div>
-   ${uy.length?`<div class="card" style="background:#fff8e1"><p style="margin:0">${uy.map(esc).join('<br>')}</p></div>`:''}
+   ${uy.length?`<div class="card" style="background:var(--warn-bg,#fff8e1)"><p style="margin:0">${uy.map(esc).join('<br>')}</p></div>`:''}
    ${'Notification' in window&&Notification.permission==='default'?'<div class="card"><div class="row"><div class="m"><div class="t">Bu cihazda bildirim al</div><div class="d">Yeni sipariş gelince ekranda bildirim çıksın</div></div><button class="btn s p" data-a="onIzin">Aç</button></div></div>':''}
    <div class="list">${xs.map(onKart).join('')||`<div class="card"><p class="empty">${sg==='bekle'?'Kargo bekleyen sipariş yok 👍':'Sipariş yok.'}</p></div>`}</div>`};
 function onKart(d){const [t,c]=ONDS[d.durum]||['',''];return `<div class="card" style="margin-bottom:10px">
