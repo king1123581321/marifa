@@ -101,11 +101,11 @@ test('eklenti: yazımda artımlı güncelleme ve eş anlamlı sözlüğün ayard
 });
 
 test('eklenti: Meilisearch erişilemezse çökmeden yerel motora geçer; anahtar maskeli, dosya 600', async () => {
-  const { iste, DATA } = eklenti(VERI, { meiliUrl: 'http://127.0.0.1:9', meiliKey: 'gizli-anahtar-1234' });
+  const { iste, DATA } = eklenti(VERI, { meiliUrl: 'http://127.0.0.1:9', meiliKey: 'SAHTE_ANAHTAR' });
   const r = await iste('per', '/api/arama/sorgu', { q: 'pike' });
   assert.equal(r.code, 200); assert.equal(r.j.motor, 'yerel'); assert.equal(r.j.sonuc[0].veri.pid, 'p1');
   const d = await iste('per', '/api/arama/durum', null, 'GET'); assert.equal(d.j.motor, 'yerel'); assert.ok(d.j.meili.hata);
-  const a = await iste('own', '/api/ai-satis/ayar', null, 'GET'); assert.equal(a.j.meiliKey, '••••1234');
+  const a = await iste('own', '/api/ai-satis/ayar', null, 'GET'); assert.equal(a.j.meiliKey, '••••HTAR');
   assert.equal((await iste('per', '/api/ai-satis/ayar', null, 'GET')).code, 403);
   await iste('own', '/api/ai-satis/ayar', { meiliUrl: '' });
   if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(DATA, 'ai_satis.json')).mode & 0o777, 0o600);
