@@ -40,7 +40,7 @@ module.exports = function (X) {
       const b = await body(req, 8192), k = se.uid, now = Date.now(), a = (SAY.get(k) || []).filter(t => now - t < 3600e3);
       if (a.length >= 100) return send(res, 429, { error: 'Saatlik SMS sınırına ulaşıldı (100).' }); a.push(now); SAY.set(k, a);
       try { const r = await gonder(b.to, b.msg); serverAudit('SMS gönderildi', String(b.tur || 'bilgi') + ' · ' + String(b.to || '').replace(/\d(?=\d{2})/g, '*'), se.uid, se.email); return send(res, 200, r); }
-      catch (e) { return send(res, 400, { error: e.message }); }
+      catch (e) { return send(res, 400, { error: require('./hata.js').hataTR(e, 'Netgsm') }); }
     }
     if (p === '/api/sms/ayar' && M === 'POST') {
       if (!x.isOwner) return send(res, 403, { error: 'Yalnızca mağaza sahibi' });

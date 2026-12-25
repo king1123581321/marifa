@@ -366,7 +366,8 @@ else log('Ağdan erişim kapalı (sertifika yok). Telefonlar için kur.bat ile s
 require('./sms.js')({ DATA, DOCS, send, body, ctx, serverAudit, expose: (f, c) => { smsGonder = f; smsCfg = c; }, hook: h => { smsApi = h; } });
 require('./okut.js')({ DOCS, CFG, send, body, ctx, serverAudit, secure: () => !!SECURE, hook: h => { okutApi = h; } });
 require('./basvuru.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, secure: () => !!SECURE, hook: h => { basvuruApi = h; } });
-require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, expose: t => { tyApi = t; }, hook: h => { araclarApi = h; } });
-require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, sms: () => smsGonder, smsCfg: () => smsCfg && smsCfg(), ty: () => tyApi, hook: h => { onlineApi = h; } });
+const kilit = require('./kilit.js')({ DOCS, CFG, serverWrite, log }); // çoklu sunucu koruması
+require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, kilit, expose: t => { tyApi = t; }, hook: h => { araclarApi = h; } });
+require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, kilit, sms: () => smsGonder, smsCfg: () => smsCfg && smsCfg(), ty: () => tyApi, hook: h => { onlineApi = h; } });
 require('./yedek.js')({ CFGFILE: process.env.MARIFA_CONFIG || path.join(ROOT, 'ayar.json'), CFG, DOCS, TOMB, DATA, BK, SURUM, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, serverWrite, serverAudit, compact, send, body, ctx, sha, safeEq, log, now, isLocal, getVer: () => VER, setDocs: (docs, tomb) => { DOCS.clear(); for (const [k, v] of Object.entries(docs)) DOCS.set(k, v); TOMB.clear(); for (const [k, v] of Object.entries(tomb || {})) TOMB.set(k, v); VER = Math.max(VER, ...[...DOCS.values()].map(x => x.v || 0), 0) + 1; compact(); }, hook: h => { yedekApi = h; } });
 module.exports = { canRead, canWrite, commit, DOCS };

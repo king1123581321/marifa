@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path'), https = require('https'), http
 
 module.exports = function (X) {
   const { DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log } = X;
+  const KL = X.kilit, { hataTR } = require('./hata.js');
   const F = path.join(DATA, 'online.json');
   const rd = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { return {}; } };
   const kaydet = () => { const t = F + '.tmp'; fs.writeFileSync(t, JSON.stringify(C)); try { fs.chmodSync(t, 0o600); } catch (e) {} fs.renameSync(t, F); };
@@ -72,7 +73,7 @@ module.exports = function (X) {
     return code;
   }
   const kisiler = () => (C.bildir.kisiler || []).filter(k => tel10(k.tel));
-  function hataYaz(e) { C.bildir.sonHata = { at: nowISO(), m: String(e.message || e).slice(0, 200) }; kaydet(); log('Online bildirim: ' + C.bildir.sonHata.m); }
+  function hataYaz(e) { C.bildir.sonHata = { at: nowISO(), m: hataTR(e).slice(0, 200) }; kaydet(); log('Online bildirim: ' + String(e && e.message || e).slice(0, 300)); }
   async function mesajGonder(k, sablonAd, metin) {
     const kanal = C.bildir.kanal || 'wa';
     if (kanal !== 'sms' && waHazir()) { try { await waGonder(k.tel, C.bildir.wa[sablonAd] || (sablonAd === 'sablonListe' ? 'marifa_kargo_listesi' : 'marifa_yeni_siparis'), metin); if (kanal !== 'ikisi') return 'wa'; } catch (e) { hataYaz(e); if (!smsHazir()) throw e; } }
@@ -110,6 +111,7 @@ module.exports = function (X) {
   }
   setInterval(() => {
     if (C.bildir.liste === false || C.bildir.sonListe === trGun()) return;
+    if (KL && !KL.bizde('online')) return; // liste kilidin sahibi sunucudan gider
     const t = TR(), m = t.getUTCHours() * 60 + t.getUTCMinutes(), h = dk(C.bildir.listeSaat) ?? 540;
     if (m >= h && m < h + 120) listeGonder(false).catch(hataYaz); else if (m >= h + 120) { C.bildir.sonListe = trGun(); kaydet(); }
   }, 30e3);
@@ -145,13 +147,14 @@ module.exports = function (X) {
   function durumYaz(id, durum, by, ek) { const x0 = DOCS.get('online/' + id); if (!x0) return null; const d = JSON.parse(JSON.stringify(x0.d)); d.durum = durum; Object.assign(d, ek || {}); d.log = [...(d.log || []), { d: durum, at: nowISO(), by }].slice(-20); serverWrite('online/' + id, d); return d; }
   let tyMesgul = false;
   async function tyCek() {
-    const t = TY(); if (tyMesgul || !t || !t.bagli() || C.ty.siparis === false) return { yeni: 0 }; tyMesgul = true; let yeni = 0;
+    const t = TY(); if (tyMesgul || !t || !t.bagli() || C.ty.siparis === false) return { yeni: 0 };
+    if (KL && !KL.bizde('trendyol')) return { yeni: 0, baska: KL.durum('trendyol').sunucu }; // başka sunucu çekiyor tyMesgul = true; let yeni = 0;
     try {
       for (const st of ['Created', 'Picking', 'Invoiced']) for (const pk of await tyGet(st)) if (!C.ty.paket[pk.id] && tyYeniMi(pk.orderDate, C.ty.ilk, C.ty.tarihKaydirDk)) { tyYeni(pk); yeni++; }
       for (const pk of await tyGet('Cancelled,UnSupplied')) { const id = C.ty.paket[pk.id], d = id && (DOCS.get('online/' + id) || {}).d; if (d && d.durum !== 'iptal') { const n = durumYaz(id, 'iptal', 'Trendyol'); const o = (DOCS.get('orders/' + d.oid) || {}).d; if (o && o.status !== 'cancel') serverWrite('orders/' + d.oid, { ...o, status: 'cancel', cancelAt: nowISO(), cancelWhy: 'Trendyol iptal' }); if (d.durum !== 'kargo') bildirSonra(n, 'iptal'); } }
       for (const pk of await tyGet('Shipped,Delivered')) { const id = C.ty.paket[pk.id], d = id && (DOCS.get('online/' + id) || {}).d; if (d && (d.durum === 'yeni' || d.durum === 'paket')) durumYaz(id, 'kargo', 'Trendyol (kargo teslim aldı)', { takip: String(pk.cargoTrackingNumber || d.takip || ''), firma: temiz(pk.cargoProviderName || d.firma, 60), kargoAt: nowISO() }); }
       C.ty.son = { at: nowISO(), yeni }; delete C.ty.hata; kaydet(); return { yeni };
-    } catch (e) { C.ty.hata = String(e.message).slice(0, 200); C.ty.son = { at: nowISO(), yeni }; kaydet(); log('Trendyol sipariş: ' + e.message); throw e; }
+    } catch (e) { C.ty.hata = hataTR(e, 'Trendyol').slice(0, 200); C.ty.son = { at: nowISO(), yeni }; kaydet(); log('Trendyol sipariş: ' + e.message); throw e; }
     finally { tyMesgul = false; }
   }
   setTimeout(() => tyCek().catch(() => {}), 20e3); setInterval(() => tyCek().catch(() => {}), 3 * 60e3);
@@ -259,7 +262,7 @@ module.exports = function (X) {
   }
 
   /* ================= Personel ve sahip API ================= */
-  const genel = () => ({ siteAcik: !!C.site.acik, adres: C.site.adres || CFG.publicUrl || '', iyzico: iyzHazir(), canli: !!(C.site.iyz && C.site.iyz.canli), wa: waHazir(), sms: smsHazir(), ty: !!(TY() && TY().bagli()), tySiparis: C.ty.siparis !== false, tySon: C.ty.son || null, tyHata: C.ty.hata || '', sonHata: C.bildir.sonHata || null });
+  const genel = () => ({ siteAcik: !!C.site.acik, adres: C.site.adres || CFG.publicUrl || '', iyzico: iyzHazir(), canli: !!(C.site.iyz && C.site.iyz.canli), wa: waHazir(), sms: smsHazir(), ty: !!(TY() && TY().bagli()), tySiparis: C.ty.siparis !== false, tySon: C.ty.son || null, tyHata: C.ty.hata || '', sonHata: C.bildir.sonHata || null, kilit: KL ? { online: KL.durum('online'), trendyol: KL.durum('trendyol') } : null });
   async function personelApi(req, res, u, se) {
     const p = u.pathname, M = req.method, y = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null;
     if (!y || !y.isStaff) return send(res, 403, { error: 'Yetkiniz yok' });
@@ -278,7 +281,7 @@ module.exports = function (X) {
       return send(res, 200, { ok: true });
     }
     if (!y.isAdmin) return send(res, 403, { error: 'Yalnızca yönetici' });
-    if (p === '/api/online/simdi' && M === 'POST') { try { return send(res, 200, await tyCek()); } catch (e) { return send(res, 502, { error: 'Trendyol: ' + e.message }); } }
+    if (p === '/api/online/simdi' && M === 'POST') { try { return send(res, 200, await tyCek()); } catch (e) { return send(res, 502, { error: hataTR(e, 'Trendyol') }); } }
     if (p === '/api/online/ayar' && M === 'GET') { const s = C.site, b = C.bildir, w = b.wa || {}; return send(res, 200, { ...genel(), site: { acik: !!s.acik, adres: s.adres || '', kargoK: s.kargoK || 0, ucretsizK: s.ucretsizK || 0, sure: s.sure || '', satici: s.satici || {}, iyzKey: s.iyz && s.iyz.key ? s.iyz.key.slice(0, 6) + '…' : '' }, bildir: { kisiler: b.kisiler || [], kanal: b.kanal || 'wa', arama: b.arama !== false, aramaBas: b.aramaBas || '09:00', aramaBit: b.aramaBit || '21:00', liste: b.liste !== false, listeSaat: b.listeSaat || '09:00', wa: { phoneId: w.phoneId || '', dil: w.dil || 'tr', sablonSiparis: w.sablonSiparis || 'marifa_yeni_siparis', sablonListe: w.sablonListe || 'marifa_kargo_listesi', token: w.token ? 'kayıtlı' : '' } } }); }
     if (!y.isOwner) return send(res, 403, { error: 'Yalnızca mağaza sahibi' });
     if (p === '/api/online/ayar' && M === 'POST') {
@@ -306,7 +309,14 @@ module.exports = function (X) {
         }
       }
       if (b.ty) { if (b.ty.siparis !== false && C.ty.siparis === false) C.ty.ilk = Date.now(); C.ty.siparis = b.ty.siparis !== false; }
+      const acik = !!C.site.acik || kisiler().length > 0;
+      if (KL && acik) { try { KL.al('online', !!b.zorla); } catch (e) { C = rd(); C.site = C.site || {}; C.bildir = C.bildir || {}; C.ty = C.ty || {}; C.ty.paket = C.ty.paket || {}; C.bekle = C.bekle || {}; return send(res, 409, { error: e.message, kilit: true }); } }
+      if (KL && !acik) KL.birak('online');
       kaydet(); serverAudit('Online satış ayarları değişti', (b.site ? 'site ' + (C.site.acik ? 'açık' : 'kapalı') : '') + (b.bildir ? ' · bildirim ' + kisiler().length + ' kişi' : '')); return send(res, 200, { ok: true, ...genel() });
+    }
+    if (p === '/api/online/kilit' && M === 'POST') { // sahibin onayıyla kilidi bu sunucuya al
+      const b = await body(req, 512), k = ['online', 'trendyol'].includes(b.k) ? b.k : null; if (!k || !KL) return send(res, 400, { error: 'Geçersiz' });
+      KL.al(k, true); serverAudit('Entegrasyon kilidi bu sunucuya alındı', k, se.uid, se.email); return send(res, 200, { ok: true, kilit: KL.durum(k) });
     }
     if (p === '/api/online/dene' && M === 'POST') {
       const b = await body(req, 2048), k = kisiler()[0]; if (!k) return send(res, 400, { error: 'Önce bildirim kişisi ekleyin' });
@@ -314,11 +324,12 @@ module.exports = function (X) {
         if (b.tur === 'mesaj') return send(res, 200, { kanal: await mesajGonder(k, 'sablonSiparis', 'MARİFA deneme: online sipariş bildirimi çalışıyor.') });
         if (b.tur === 'arama') return send(res, 200, { kod: await ara(k.tel, 'Merhaba. Bu, ' + magaza() + ' sipariş bildirimi denemesidir.') });
         if (b.tur === 'liste') { const r = await listeGonder(true); return send(res, 200, r.siparis ? r : { n: 0, bilgi: 'Bekleyen sipariş yok; liste gönderilmedi.' }); }
-      } catch (e) { return send(res, 400, { error: e.message }); }
+      } catch (e) { return send(res, 400, { error: hataTR(e) }); }
       return send(res, 400, { error: 'Geçersiz' });
     }
     return send(res, 404, { error: 'not-found' });
   }
 
+  if (KL) KL.kaydet('online', () => !!C.site.acik || kisiler().length > 0);
   X.hook({ site: siteApi, personel: personelApi, kok: host => { const a = String(C.site.adres || ''); if (!C.site.acik || !a) return false; try { return new URL(a).host === String(host || ''); } catch (e) { return false; } } });
 };

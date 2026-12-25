@@ -49,7 +49,7 @@ module.exports = function (X) {
     const f = path.join(BK, name); write(f, txt); lastFile = f;
     // Eski şifreli yedekleri temizle (son 60)
     const ys = fs.readdirSync(BK).filter(n => /^MARIFA-yedek-.*\.json$/.test(n)).sort(); while (ys.length > 60) fs.unlinkSync(path.join(BK, ys.shift()));
-    let drive = null; if (Y.drive && Y.drive.refresh) { try { drive = await driveUpload(name, txt); } catch (e) { drive = { error: e.message }; log('Drive yedeği yüklenemedi:', e.message); } }
+    let drive = null; if (Y.drive && Y.drive.refresh) { try { drive = await driveUpload(name, txt); } catch (e) { drive = { error: require('./hata.js').hataTR(e, 'Google Drive') }; log('Drive yedeği yüklenemedi:', e.message); } }
     Y.last = { at: now(), name, drive: drive && !drive.error ? drive.id : null, driveErr: drive && drive.error || null, reason: reason || 'gunluk' }; saveY();
     return { name, file: f, drive };
   }
@@ -151,7 +151,7 @@ module.exports = function (X) {
       }
       if (p === '/api/drive/kes' && M === 'POST') { delete Y.drive; saveY(); serverAudit('Google Drive yedeği kapatıldı', ''); return send(res, 200, { ok: true }); }
       return send(res, 404, { error: 'not-found' });
-    } catch (e) { log('Yedek API hatası', p, e.message); return send(res, 500, { error: e.message }); }
+    } catch (e) { log('Yedek API hatası', p, e.message); return send(res, 500, { error: require('./hata.js').hataTR(e) }); }
   });
   module.exports.decrypt = decrypt;
 };

@@ -70,7 +70,10 @@ module.exports = function (X) {
     } catch (e) { TY.son = { at: Date.now(), n: 0, hata: e.message }; saveTY(); log('Trendyol: ' + e.message); throw e; }
     finally { busy = false; }
   }
-  setInterval(() => { if (TY.on) gonder(false).catch(() => {}); }, 5 * 60e3);
+  const KL = X.kilit, { hataTR } = require('./hata.js');
+  if (KL) KL.kaydet('trendyol', () => !!(TY.sid && TY.key && TY.secret));
+  // Çoklu sunucu koruması: kilit başka sunucudaysa bu sunucu Trendyol'a stok göndermez
+  setInterval(() => { if (TY.on && (!KL || KL.bizde('trendyol'))) gonder(false).catch(() => {}); }, 5 * 60e3);
   // Sipariş modülü (online.js) için: Trendyol'a kimlikli istek
   if (X.expose) X.expose({
     bagli: () => !!(TY.sid && TY.key && TY.secret), sid: () => TY.sid,
@@ -90,16 +93,17 @@ module.exports = function (X) {
     if (!x || !x.active) return send(res, 401, { error: 'Giriş gerekli' });
     if (p === '/api/kur' && M === 'GET') { if (!KUR || Date.now() - (KUR.at || 0) > 6 * 3600e3) await kurYenile(); return send(res, 200, KUR ? { ...KUR, eski: Date.now() - KUR.at > 24 * 3600e3 } : { r: null }); }
     if (!x.isAdmin) return send(res, 403, { error: 'Yalnızca yönetici' });
-    if (p === '/api/trendyol/durum') return send(res, 200, { bagli: !!(TY.sid && TY.key && TY.secret), sid: TY.sid || '', on: !!TY.on, fark: TY.fark || 0, fiyat: TY.fiyat !== false, son: TY.son || null, urun: urunSay() });
-    if (p === '/api/trendyol/simdi' && M === 'POST') { try { return send(res, 200, await gonder(true)); } catch (e) { return send(res, 502, { error: 'Trendyol: ' + e.message }); } }
+    if (p === '/api/trendyol/durum') return send(res, 200, { bagli: !!(TY.sid && TY.key && TY.secret), sid: TY.sid || '', on: !!TY.on, fark: TY.fark || 0, fiyat: TY.fiyat !== false, son: TY.son ? { ...TY.son, hata: TY.son.hata ? hataTR(TY.son.hata) : '' } : null, urun: urunSay(), kilit: KL ? KL.durum('trendyol') : null });
+    if (p === '/api/trendyol/simdi' && M === 'POST') { if (KL && !KL.bizde('trendyol')) return send(res, 409, { error: 'Trendyol başka bir sunucuda açık (' + KL.durum('trendyol').sunucu + '); gönderim orada yapılıyor.' }); try { return send(res, 200, await gonder(true)); } catch (e) { return send(res, 502, { error: hataTR(e, 'Trendyol') }); } }
     if (p === '/api/trendyol/ayar' && M === 'POST') {
       if (!x.isOwner) return send(res, 403, { error: 'Yalnızca mağaza sahibi' });
       const b = await body(req, 4096), sid = String(b.sid || '').trim();
       if (sid && !/^\d{3,12}$/.test(sid)) return send(res, 400, { error: 'Satıcı ID yalnızca rakam olmalı' });
       const fark = Number(String(b.fark || 0).replace(',', '.')); if (!(fark >= 0 && fark <= 100)) return send(res, 400, { error: 'Fiyat farkı %0–100 arası olmalı' });
+      if (sid && KL) { try { KL.al('trendyol', !!b.zorla); } catch (e) { return send(res, 409, { error: e.message, kilit: true }); } }
       if (sid !== TY.sid) TY.sent = {};
       TY.sid = sid; if (b.key) TY.key = String(b.key).trim(); if (b.secret) TY.secret = String(b.secret).trim(); TY.fark = fark; TY.fiyat = b.fiyat !== false; TY.on = !!b.on && !!(TY.sid && TY.key && TY.secret);
-      if (!sid) { delete TY.key; delete TY.secret; TY.on = false; }
+      if (!sid) { delete TY.key; delete TY.secret; TY.on = false; if (KL) KL.birak('trendyol'); }
       saveTY(); serverAudit('Trendyol ayarı değişti', sid ? 'satıcı ' + sid + (TY.on ? ' · açık' : ' · kapalı') : 'bağlantı kaldırıldı'); return send(res, 200, { ok: true });
     }
     return send(res, 404, { error: 'not-found' });
