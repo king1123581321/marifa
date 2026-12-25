@@ -4,7 +4,7 @@
 // Roller: owner (sahip), admin (yönetici), staff (personel), tailor (terzi), ekran (müşteri ekranı)
 module.exports = function (X) {
   const DOCS = X.DOCS, AUTH = X.AUTH; // AUTH: () => hesaplar nesnesi
-  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts', 'pur_invoices', 'cari_hareket'];
+  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts', 'pur_invoices', 'cari_hareket', 'care_reminders'];
   // Toptan fiyat: kaynak/moduller/cari.js toptanFiyat() ile aynı kural (birim testi eşitliği denetler)
   const ISK_GRUP = { bayi: 1500, alt: 1000, ozel: 0, yok: 0 };
   const toptanFiyat = (p, f) => { const baz = (p && (p.whPriceK || p.priceK)) || 0, isk = f && f.iskBps != null && f.iskBps !== '' ? +f.iskBps : (ISK_GRUP[(f && f.grup) || 'yok'] || 0); return Math.round(baz * (10000 - Math.max(0, Math.min(9000, isk))) / 10000); };

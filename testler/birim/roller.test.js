@@ -85,3 +85,10 @@ test('paket şablonları (bundles): personel okur, terzi ve ekran okumaz; yalnı
   assert.equal(yaz('adm', 'bundles/b', null, { ...b, kalemler: [{ pid: 'p1', qty: 1, u: 'a', costK: 100 }] }), false, 'maliyet alanı');
   assert.equal(yaz('adm', 'bundles/b', b, null), true);
 });
+
+test('bakım hatırlatma kuyruğu (care_reminders) yalnızca sahip/yönetici; personel, terzi ve ekran okuyamaz/yazamaz', () => {
+  assert.ok(K.ADMIN_C.includes('care_reminders'));
+  const r = { cid: 'c1', tur: 'bakim', durum: 'bekliyor', planlanan: '2026-12-23', metin: 'Merhaba' };
+  for (const u of ['per', 'ter', 'ekr']) { assert.equal(oku(u, 'care_reminders/b_o1'), false, u); assert.equal(yaz(u, 'care_reminders/b_o1', null, r), false, u); }
+  assert.equal(oku('adm', 'care_reminders/b_o1'), true); assert.equal(yaz('adm', 'care_reminders/b_o1', r, { ...r, durum: 'onaylandi' }), true);
+});

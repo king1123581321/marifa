@@ -126,6 +126,12 @@ service cloud.firestore {
         && request.resource.data.kalemler is list && request.resource.data.kalemler.size() > 0 && request.resource.data.kalemler.size() <= 40
         && request.resource.data.get('hedefButceK', 0) is int;
     }
+    // Bakım / beden / mevsim hatırlatma kuyruğu: yalnızca sahip/yönetici (müşteri adı ve mesaj içerir; telefon yazılmaz). Durum: bekliyor|onaylandi|gonderildi|iptal.
+    match /care_reminders/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.durum in ['bekliyor', 'onaylandi', 'gonderildi', 'iptal']
+        && request.resource.data.tur in ['bakim', 'beden', 'mevsim'] && !('phone' in request.resource.data) && !('tel' in request.resource.data);
+    }
     match /firms/{id} {
       allow read: if isStaff();
       allow write: if isAdmin();

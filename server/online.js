@@ -332,5 +332,6 @@ module.exports = function (X) {
   }
 
   if (KL) KL.kaydet('online', () => !!C.site.acik || kisiler().length > 0);
+  if (X.paylas) X.paylas({ waGonder: (no, sablon, metin) => waGonder(no, sablon, metin), waHazir: () => waHazir(), smsHazir: () => smsHazir() }); // bakım hatırlatmaları (bakim.js) aynı WhatsApp hesabını kullanır
   X.hook({ site: siteApi, personel: personelApi, kok: host => { const a = String(C.site.adres || ''); if (!C.site.acik || !a) return false; try { return new URL(a).host === String(host || ''); } catch (e) { return false; } } });
 };

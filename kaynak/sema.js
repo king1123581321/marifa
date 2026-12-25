@@ -144,3 +144,8 @@
  * qty: adet ya da santimetre (u:'m'); hedefButceK kuruş; indirim yüzde ise baz puan (1000 = %10, en fazla 5000), tutar ise kuruş. İndirim yalnızca tüm zorunlu kalemler stokta alınırsa uygulanır.
  * @typedef {{ad:string,kategori:'ceyiz'|'bebek'|'oda'|'ozel',kalemler:Array<{pid:string,qty:number,u:'a'|'m',zorunlu?:boolean,alternatifler?:string[],etiket?:string}>,
  *   hedefButceK?:number,indirim?:{tip:'yok'|'yuzde'|'tutar',deger:number},aktif?:boolean}} Bundle */
+/** care_reminders/{id} — bakım/beden geçişi/mevsimsel yenileme hatırlatması (ADMIN_C). Kimlik: b_<sipariş> | z_<sipariş> | m_<müşteri>_<sezon>; aynı kimlik yeniden üretilmez.
+ * Telefon YAZILMAZ (gönderimde müşteri kartından okunur). pazarlama:true ise kvkk.wa + kvkk.mkt şart; gönderim anında yeniden denetlenir. metin tek satır.
+ * @typedef {{cid:string,tur:'bakim'|'beden'|'mevsim',oid?:string,pids:string[],planlanan:string,durum:'bekliyor'|'onaylandi'|'gonderildi'|'iptal',metin:string,pazarlama:boolean,at:string,kaynak:'otomatik'|string,
+ *   onayBy?:string,onayAt?:string,kanal?:'wa'|'sms'|'elle',gonderAt?:string}} BakimHatirlatma */
+/** settings/main.bakim — hatırlatma ayarları (varsayılanlar: server/bakim-cekirdek.js VARSAYILAN; otoGonder varsayılan false) */
