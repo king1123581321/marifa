@@ -141,6 +141,17 @@ module.exports = function (X) {
         if (!lastFile) return send(res, 404, { error: 'Yedek yok' }); if (u.searchParams.get('bilgi')) return send(res, 200, { name: path.basename(lastFile), at: fs.statSync(lastFile).mtime.toISOString() });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="' + path.basename(lastFile) + '"', 'Cache-Control': 'no-store' }); return fs.createReadStream(lastFile).pipe(res); }
       if (!owner) return send(res, 403, { error: 'Yalnızca mağaza sahibi' });
+      // Son yedeği gerçekten açıp okuyarak doğrula: şifre çözülüyor mu, kayıt sayıları canlı veriyle tutuyor mu
+      if (p === '/api/yedek/dogrula' && M === 'POST') {
+        const ys = fs.existsSync(BK) ? fs.readdirSync(BK).filter(n => /^MARIFA-yedek-.*\.json$/.test(n)).map(n => [n, fs.statSync(path.join(BK, n)).mtimeMs]).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])) : []; const f = ys.length ? path.join(BK, ys[ys.length - 1][0]) : null;
+        if (!f) return send(res, 404, { error: 'Henüz yedek yok' });
+        const st = fs.statSync(f), sonuc = { ad: path.basename(f), at: st.mtime.toISOString(), boyut: st.size, sifreli: false, ok: false };
+        try { const ham = JSON.parse(fs.readFileSync(f, 'utf8')); sonuc.sifreli = !!ham.enc; const o2 = decrypt(ham); const dd = o2.data || {}; const yc = {}; for (const [c, m] of Object.entries(dd)) yc[c] = Object.keys(m || {}).length;
+          const cc = counts(), farklar = []; for (const c of new Set([...Object.keys(yc), ...Object.keys(cc)])) if ((yc[c] || 0) !== (cc[c] || 0)) farklar.push({ c, yedek: yc[c] || 0, canli: cc[c] || 0 });
+          Object.assign(sonuc, { ok: true, kayit: Object.values(yc).reduce((a, b) => a + b, 0), canli: Object.values(cc).reduce((a, b) => a + b, 0), farklar: farklar.slice(0, 20), yedekAt: o2.at || null });
+        } catch (e) { sonuc.hata = /auth|decrypt|Unsupported state/i.test(String(e.message)) ? 'Yedek şu anki yedek şifresiyle açılamadı (şifre değişmiş olabilir).' : 'Yedek dosyası okunamadı: ' + String(e.message).slice(0, 120); }
+        serverAudit('Yedek doğrulandı', sonuc.ad + ' · ' + (sonuc.ok ? 'açıldı' : 'HATA'), se && se.uid, se && se.email); return send(res, 200, sonuc);
+      }
       if (p === '/api/yedek/sifre' && M === 'POST') { const b = await body(req, 4096); const pw = String(b.password || ''); if (pw.length < 10 || !/\d/.test(pw) || !/[a-zçğıöşü]/i.test(pw)) return send(res, 400, { error: 'Şifre en az 10 karakter olmalı, harf ve rakam içermeli' }); setPassword(pw); serverAudit('Otomatik yedek şifresi belirlendi', ''); makeBackup('ilk').catch(() => {}); return send(res, 200, { ok: true }); }
       if (p === '/api/drive/baslat' && M === 'POST') { const b = await body(req, 4096); if (!b.cid || !b.cs) return send(res, 400, { error: 'İstemci kimliği ve gizli anahtar gerekli' }); return send(res, 200, await driveStart(String(b.cid).trim(), String(b.cs).trim())); }
       if (p === '/api/yedek/bulut' && M === 'POST') { // Bu bilgisayarı bulut sunucusuna bağla (mağaza bilgisayarı)

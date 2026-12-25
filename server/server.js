@@ -279,6 +279,7 @@ async function api(req, res, u) {
     if (p === '/api/ai/sohbet' && M === 'POST') { const [c, j] = await aiChat(se, await body(req, 2e6)); return send(res, c, j); }
     if (p === '/api/ai' && M === 'POST') { const [c, j] = await ai(se, await body(req, 20e6)); return send(res, c, j); }
     if (p === '/api/ai/durum') return send(res, 200, await aiStatus());
+    if (p === '/api/ai/kota' && M === 'GET') { const g = now().slice(0, 10); return send(res, 200, { sohbet: AIUSE.get('c' + se.uid + g) || 0, sohbetSinir: CFG.aiChatDaily || 300, gorev: AIUSE.get(se.uid + g) || 0, gorevSinir: CFG.aiDaily || 0 }); }
     if (CFG.mode === 'magaza' && (p === '/api/pw' || p.startsWith('/api/totp/') || p.startsWith('/api/kullanici/') && p !== '/api/kullanici/liste')) return send(res, 409, { error: 'Bu işlemi bulut adresinden yapın (' + CFG.cloud + ').' });
     if (p === '/api/esitleme') return send(res, 200, syncState());
     if (p === '/api/pw' && M === 'POST') {
