@@ -4,6 +4,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const R = path.join(__dirname, '..'), W = path.join(R, 'web'), M = path.join(R, 'mobile', 'www');
 const v = JSON.parse(fs.readFileSync(path.join(R, 'package.json'), 'utf8')).version, repo = process.env.RELEASE_REPO || process.env.GITHUB_REPOSITORY || '';
 fs.rmSync(M, { recursive: true, force: true }); fs.cpSync(W, M, { recursive: true });
+// Büyük çevrimdışı görsel araçlar (OCR, arka plan kaldırma ~35 MB) telefon paketine alınmaz; telefonda sunucunun yapay zekâsı kullanılır
+for (const d of ['tesseract', 'ort', 'modeller']) fs.rmSync(path.join(M, 'vendor', d), { recursive: true, force: true });
 for (const f of ['sw.js', 'vitrin.html', 'fiyat.html', 'pub.js']) fs.rmSync(path.join(M, f), { force: true });
 fs.writeFileSync(path.join(M, 'yerel-config.js'), `// MARİFA mobil uygulama ayarı
 window.MARIFA_NATIVE = true; window.MARIFA_APP_VERSION = ${JSON.stringify(v)}; window.MARIFA_RELEASE_REPO = ${JSON.stringify(repo)};

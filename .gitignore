@@ -11,3 +11,4 @@ mobile/www/
 node_modules/
 testler/cikti/
 web/vendor/
+__pycache__/

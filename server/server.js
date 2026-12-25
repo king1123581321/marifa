@@ -197,7 +197,7 @@ async function aiStatus() {
 }
 
 /* ================= HTTP ================= */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.css': 'text/css', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.css': 'text/css', '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8', '.gz': 'application/octet-stream', '.onnx': 'application/octet-stream' };
 let CSP = '';
 try { CSP = fs.readFileSync(path.join(__dirname, 'csp.txt'), 'utf8').trim(); } catch (e) { try { CSP = fs.readFileSync(path.join(ROOT, 'csp.txt'), 'utf8').trim(); } catch (e2) {} }
 function headers(res, extra) {
