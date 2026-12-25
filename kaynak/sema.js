@@ -127,3 +127,16 @@
  * @property {{staff:Object<string,boolean>,users:Object<string,Object<string,boolean>>}} [ff]  Personel ekranı anahtarları (FEAT)
  * @property {boolean} [tailorPrice]  Terzi fiyatları görebilsin
  */
+
+/* ---------- Toptan & cari (Modül 46; hesap kuralları kaynak/moduller/cari.js) ---------- */
+/** firms/{id} — ticari firma kartı (tedarikçi / toptan müşteri / her ikisi). Personel okur, yönetici yazar.
+ * @typedef {{name:string,vkn?:string,vd?:string,rol:'tedarikci'|'musteri'|'her_ikisi',phone?:string,email?:string,addr?:string,iban?:string,yetkili?:string,vadeGun?:number,limitK?:number,grup?:'yok'|'bayi'|'alt'|'ozel',iskBps?:number|'',not?:string,aktif?:boolean,aliases?:string[]}} Firma */
+/** pur_invoices/{id} — alış / alıştan iade faturası (ADMIN_C). Onayda her satır adj (ref 'pi:'+id) ve maliyet güncellemesi; iptal ters adj yazar, silinmez.
+ * @typedef {{firmId:string,tip:'alis'|'iade',faturaNo:string,ettn?:string,tarih:string,vadeTarihi?:string,kdvDahil:boolean,subK:number,discK:number,kdvK:number,totalK:number,durum:'onayli'|'iptal',costMode?:'son'|'ort'|'yok',kaynak?:'fatura-okuma',lines:Array<{pid:string,name:string,bc?:string,var?:string,qty:number,u:'a'|'m',unitCostK:number,discK:number,kdv:number,lineTotalK:number,newProd?:boolean}>}} AlisFaturasi */
+/** wh_orders/{id} — toptan satış ya da satıştan iade. taslak → onayli (stok rezervi) → kismi_sevk/sevk_edildi (adj 'ws:'+id) → faturalandi (alacak) | iptal.
+ * @typedef {{no:string,firmId:string,tip:'satis'|'iade',durum:'taslak'|'onayli'|'kismi_sevk'|'sevk_edildi'|'faturalandi'|'iptal',tarih:string,kdvDahil:boolean,genelIskK?:number,subK:number,discK:number,kdvK:number,totalK:number,faturaNo?:string,faturaTarih?:string,vadeTarihi?:string,qid?:string,
+ *   lines:Array<{pid:string,name:string,qty:number,u:'a'|'m',unitK:number,discK:number,kdv:number,lineK:number,sevk:number}>,sevkler?:Array<{no:string,tarih:string,lines:Array<{i:number,qty:number}>,firma?:string,takip?:string,koli?:number}>}} ToptanSatis */
+/** cari_hareket/{id} — ödeme (biz → firma), tahsilat (firma → biz) ya da mahsup (ADMIN_C). Çek/senet: verilen bekliyor→odendi|karsiliksiz; alınan portfoy→tahsil_edildi|ciro_edildi|karsiliksiz.
+ * @typedef {{firmId:string,tur:'odeme'|'tahsilat'|'mahsup',yontem:'nakit'|'havale'|'eft'|'kart'|'cek'|'senet'|'ciro'|'mahsup',tarih:string,tutarK:number,durum:'onayli'|'iptal',dekontNo?:string,aciklama?:string,invoiceId?:string,kasa?:boolean,
+ *   cek?:{no:string,banka:string,vade:string,durum:string,ciroFirmId?:string,ciroHareket?:string,kaynakHareket?:string}}} CariHareket */
+/** products ek alanları: whPriceK (toptan baz fiyat; yalnızca yönetici değiştirir), koliAdet, asorti */

@@ -4,7 +4,10 @@
 // Roller: owner (sahip), admin (yönetici), staff (personel), tailor (terzi), ekran (müşteri ekranı)
 module.exports = function (X) {
   const DOCS = X.DOCS, AUTH = X.AUTH; // AUTH: () => hesaplar nesnesi
-  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts'];
+  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts', 'pur_invoices', 'cari_hareket'];
+  // Toptan fiyat: kaynak/moduller/cari.js toptanFiyat() ile aynı kural (birim testi eşitliği denetler)
+  const ISK_GRUP = { bayi: 1500, alt: 1000, ozel: 0, yok: 0 };
+  const toptanFiyat = (p, f) => { const baz = (p && (p.whPriceK || p.priceK)) || 0, isk = f && f.iskBps != null && f.iskBps !== '' ? +f.iskBps : (ISK_GRUP[(f && f.grup) || 'yok'] || 0); return Math.round(baz * (10000 - Math.max(0, Math.min(9000, isk))) / 10000); };
   const SET_C = ['settings', 'presets', 'ltpl', 'printers', 'camps', 'media'];
   const DAILY_C = ['customers', 'orders', 'adj', 'dowry', 'rolls', 'parca', 'curtain', 'labelq', 'receipts', 'feedback', 'transfers', 'shifts', 'spares', 'supplies', 'quotes', 'preorders', 'parked'];
   const eq = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
@@ -17,7 +20,7 @@ module.exports = function (X) {
     const mfaOk = () => { const u = ud(); return !u || !u.mfa || se.second; };
     const role = () => { if (!se) return 'none'; const u = ud(); return u && mfaOk() ? (u.role || 'none') : 'none'; };
     const r = role();
-    return { se, r, isOwner: r === 'owner', isAdmin: r === 'owner' || r === 'admin', isStaff: ['owner', 'admin', 'staff'].includes(r), isTailor: r === 'tailor', isScreen: r === 'ekran', active: r !== 'none', myBr: () => (ud() || {}).br || 'MERKEZ', ud };
+    return { toptanFiyat, se, r, isOwner: r === 'owner', isAdmin: r === 'owner' || r === 'admin', isStaff: ['owner', 'admin', 'staff'].includes(r), isTailor: r === 'tailor', isScreen: r === 'ekran', active: r !== 'none', myBr: () => (ud() || {}).br || 'MERKEZ', ud };
   }
   function canRead(se, p, d) {
     const [c, id] = p.split('/'); const x = ctx(se, q => (DOCS.get(q) || {}).d);
@@ -30,6 +33,7 @@ module.exports = function (X) {
     if (c === 'leases') return x.isStaff;
     if (c === 'basvuru') return x.isStaff;
     if (c === 'online') return x.isStaff; // yalnızca sunucu yazar (online.js)
+    if (c === 'wh_orders' || c === 'firms') return x.isStaff; // firma kartı ve toptan sipariş (maliyet ve bakiye içermez); yazma: firms yalnızca yönetici // toptan sipariş/irsaliye (maliyet içermez); bakiye ve ödemeler ADMIN_C'de
     if (ADMIN_C.includes(c)) return x.isAdmin;
     if (SET_C.includes(c)) return x.isStaff || (x.isScreen && ['settings', 'camps', 'media'].includes(c));
     if (DAILY_C.includes(c) || ['products', 'gifttix', 'credits', 'referrals', 'proofs', 'vouchers', 'coupons'].includes(c)) return x.isStaff;
@@ -64,9 +68,18 @@ module.exports = function (X) {
       case 'proofs': return op === 'create' && x.isStaff && A.uid === se.uid;
       case 'gifttix': return op === 'delete' ? x.isAdmin : op === 'update' ? x.isStaff && !('red' in B) : x.isStaff;
       case 'referrals': case 'vouchers': return op === 'create' ? x.isStaff : x.isAdmin;
+      case 'firms': return x.isAdmin;
+      case 'wh_orders': {
+        // Personel yalnızca taslak hazırlar: onay, sevk, fatura, iptal ve silme yönetimde. Fiyat, firma grubunun toptan fiyatının altına inemez; iskonto giremez.
+        if (x.isAdmin) return true; if (!x.isStaff || op === 'delete') return false;
+        if (A.durum !== 'taslak' || (op === 'update' && B.durum !== 'taslak')) return false;
+        if ((A.genelIskK || 0) > 0 || A.tip === 'iade') return false;
+        const firma = getB('firms/' + A.firmId) || {};
+        return (A.lines || []).every(l => !(l.discK > 0) && Number.isInteger(l.unitK) && (!l.pid || l.unitK >= toptanFiyat(getB('products/' + l.pid), firma)));
+      }
       case 'products':
         if (op === 'create') return x.isStaff; if (op === 'delete') return x.isAdmin;
-        return x.isAdmin || (x.isStaff && (A.priceK || 0) === (B.priceK || 0) && eq(A.tp, B.tp));
+        return x.isAdmin || (x.isStaff && (A.priceK || 0) === (B.priceK || 0) && (A.whPriceK || 0) === (B.whPriceK || 0) && eq(A.tp, B.tp));
       case 'cash':
         if (op === 'delete') return x.isAdmin;
         return x.isAdmin || (x.isStaff && A.br === x.myBr() && (op === 'create' || B.br === x.myBr()));
@@ -90,5 +103,5 @@ module.exports = function (X) {
     if (DAILY_C.includes(c)) return op === 'delete' ? x.isAdmin : x.isStaff;
     return false;
   }
-  return { ADMIN_C, SET_C, DAILY_C, eq, changedKeys, onlyKeys, ctx, canRead, canWrite };
+  return { ADMIN_C, SET_C, DAILY_C, eq, changedKeys, onlyKeys, ctx, canRead, canWrite, toptanFiyat };
 };

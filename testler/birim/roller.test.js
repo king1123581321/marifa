@@ -69,3 +69,8 @@ test('girişsiz ve rolsüz kullanıcı hiçbir şey okuyamaz (herkese açık kat
   for (const c of ['products', 'customers', 'orders', 'settings', 'costs']) { assert.equal(K.canRead(null, c + '/x', { br: 'MERKEZ' }), false, c); assert.equal(oku('yok', c + '/x', { br: 'MERKEZ' }), false, c); }
   assert.equal(K.canRead(null, 'pub/x', {}), true);
 });
+test('toptan: firma/alış/cari hareket ADMIN_C içinde; toptan sipariş personel okur, terzi ve ekran okuyamaz', () => {
+  for (const c of ['pur_invoices', 'cari_hareket']) assert.ok(K.ADMIN_C.includes(c), c + ' ADMIN_C içinde olmalı');
+  assert.equal(oku('per', 'firms/f'), true); assert.equal(oku('ter', 'firms/f'), false); assert.equal(yaz('per', 'firms/f', null, { name: 'x' }), false); assert.equal(yaz('adm', 'firms/f', null, { name: 'x' }), true);
+  assert.equal(oku('per', 'wh_orders/w'), true); assert.equal(oku('ter', 'wh_orders/w'), false); assert.equal(oku('ekr', 'wh_orders/w'), false);
+});

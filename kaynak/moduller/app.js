@@ -60,6 +60,8 @@ function calc(){
   for(const a of Object.values(S.adj))if(a.pid in st)st[a.pid]+=a.qty||0;
   for(const o of Object.values(S.orders))if(o.status!=='cancel')for(const l of o.lines||[])if(l.pid in st)st[l.pid]-=(l.qty-(l.ret||0));
   for(const d of Object.values(S.dowry))for(const it of d.items||[])if(it.st==='rez'&&it.pid in st){st[it.pid]-=it.qty;res[it.pid]=(res[it.pid]||0)+it.qty}
+  // Toptan satış rezervi: onaylı/kısmi sevkte henüz sevk edilmemiş miktar (sevk edilen kısım adj ile düşer). server/stok.js ile aynı kural.
+  for(const w of Object.values(S.wh_orders||{}))if(w&&w.tip!=='iade'&&(w.durum==='onayli'||w.durum==='kismi_sevk'))for(const l of w.lines||[]){const k=(l.qty||0)-(l.sevk||0);if(k>0&&l.pid in st){st[l.pid]-=k;res[l.pid]=(res[l.pid]||0)+k}}
   const bal={},late={};
   for(const o of Object.values(S.orders)){if(o.status==='cancel'||o.type!=='inst')continue;const b=obal(o);bal[o.cid]=(bal[o.cid]||0)+b;const l=lateAmt(o);if(l)late[o.cid]=(late[o.cid]||0)+l}
   return memo={st,res,bal,late};

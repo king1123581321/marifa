@@ -16,6 +16,8 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `siparis_masasi` | Trendyol siparişi → uyarı kartı → toplu paketleme → toplu kargo |
 | `musteri_sayfalari` | QR kayıt formu denetimi, uzaktan imza (yeniden çizim, boyut), imza bağlantısı iptali |
 | `kumas_studyosu` | 4 adımlı akış, önce/sonra kaydırıcısı, geri al |
+| `toptan_cari` | Özdilek Damgacı: 100.000 ₺ alış → 35.000 ₺ toptan satış → rol her_ikisi → mahsup → 65.000 ₺ net borç → EFT/nakit/çek ödemeleri, mükerrer fatura, stok ve kasa |
+| `toptan_iptal` | Grup fiyatı, kısmi sevk rezervi, satış iptali, çek cirosu ve iptali, alış faturası iptali, nakit tahsilat iptali |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

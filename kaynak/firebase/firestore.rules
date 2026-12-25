@@ -84,7 +84,7 @@ service cloud.firestore {
     // Yalnızca sahip ve yöneticiler: maliyet, zam, fatura, toptancı borcu, reçete, gider
     match /{c}/{id} {
       allow read, write: if isAdmin() && c in ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes',
-        'expenses', 'pricelog'];
+        'expenses', 'pricelog', 'pur_invoices', 'cari_hareket'];
     }
     // Herkes okur, yalnızca yönetici değiştirir
     match /{c}/{id} {
@@ -106,8 +106,24 @@ service cloud.firestore {
       allow read, create: if isStaff();
       allow update: if isAdmin() || (isStaff()
         && request.resource.data.get('priceK', 0) == resource.data.get('priceK', 0)
+        && request.resource.data.get('whPriceK', 0) == resource.data.get('whPriceK', 0)
         && request.resource.data.get('tp', null) == resource.data.get('tp', null));
       allow delete: if isAdmin();
+    }
+
+    // Toptan sipariş/irsaliye: personel okur ve yalnızca TASLAK yazar (iskontosuz, iade değil); onay/sevk/fatura/iptal/silme yönetimde.
+    // Fiyatın firma grubu toptan fiyatının altına inmediği sunucu sürümünde (kurallar.js) satır satır denetlenir; Firebase'de istemci + onay adımı korur.
+    // Ticari firma kartı: personel okur (sipariş için), yalnızca yönetici yazar. Bakiye pur_invoices/cari_hareket'ten türer (yönetici).
+    match /firms/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /wh_orders/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+      allow create, update: if isStaff() && request.resource.data.durum == 'taslak'
+        && (resource == null || resource.data.durum == 'taslak')
+        && request.resource.data.get('genelIskK', 0) == 0 && request.resource.data.get('tip', 'satis') != 'iade';
     }
 
     // Kasa: yönetici tüm şubeleri, personel yalnızca kendi şubesini görür (başka şube: izin yok)
