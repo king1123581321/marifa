@@ -8,7 +8,7 @@
   try { if (T) sessionStorage.setItem('marifa.okut', T); history.replaceState(null, '', location.pathname); } catch (e) {}
   const TL = k => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format((k || 0) / 100);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let BITTI = false, SON = { kod: '', at: 0 }, MESGUL = false, AKIS = null, DET = null, ZW = null, CAN = document.createElement('canvas'), AC = null;
+  let SAY = 0, DONGU = false, BITTI = false, SON = { kod: '', at: 0 }, MESGUL = false, AKIS = null, DET = null, ZW = null, CAN = document.createElement('canvas'), AC = null;
   const GEC = [];
 
   async function api(yol, veri) {
@@ -28,7 +28,7 @@
       const r = await api('/api/okut/gonder', { kod });
       if (r.urun) { bip(true); cerceve('ok'); $('#son').innerHTML = `<div class="t">✓ ${esc(r.urun.ad)}</div><div class="d">${esc(r.urun.v || '')}${r.urun.v ? ' · ' : ''}${TL(r.urun.fiyatK)}${r.urun.metre ? ' /m · metreyi kasada girin' : ''}</div>`; }
       else { bip(false); cerceve('no'); $('#son').innerHTML = `<div class="t">Kasaya gönderildi: ${esc(kod)}</div><div class="d">Bu barkod kayıtlı bir ürüne ait değil; kasada kontrol edin.</div>`; }
-      GEC.unshift({ ad: r.urun ? r.urun.ad : kod, f: r.urun ? TL(r.urun.fiyatK) : '?' }); GEC.length = Math.min(GEC.length, 8);
+      SAY++; try { navigator.vibrate && navigator.vibrate(r.urun ? 40 : [60, 40, 60]); } catch (e) {} GEC.unshift({ ad: r.urun ? r.urun.ad : kod, f: r.urun ? TL(r.urun.fiyatK) : '?' }); GEC.length = Math.min(GEC.length, 8); $('#gecB').hidden = false; $('#gecB').textContent = 'Bu oturumda okutulan: ' + SAY + (SAY > GEC.length ? ' (son ' + GEC.length + ' gösteriliyor)' : '');
       $('#gec').innerHTML = GEC.map(g => `<div><span>${esc(g.ad)}</span><span>${esc(g.f)}</span></div>`).join('');
       if (r.sepet) setTimeout(yokla, 900);
     } catch (e) { if (!BITTI) { bip(false); $('#son').innerHTML = `<div class="t">Gönderilemedi</div><div class="d">${esc(e.message)}</div>`; } }
@@ -39,13 +39,15 @@
   async function kamera() {
     $('#kh').textContent = '';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('#kh').textContent = 'Bu tarayıcı kamerayı açamıyor. Sayfa https ile açılmalı; barkodu aşağıya elle de yazabilirsiniz.'; return; }
-    try { AKIS = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+    try { try { AKIS && AKIS.getTracks().forEach(t => t.stop()); } catch (e) {} let kid = ''; try { kid = localStorage.getItem('marifa.okutKamera') || ''; } catch (e) {} AKIS = await navigator.mediaDevices.getUserMedia({ video: { ...(kid ? { deviceId: { exact: kid } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).catch(e => { if (kid) { try { localStorage.removeItem('marifa.okutKamera'); } catch (x) {} return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); } throw e; }); }
     catch (e) { $('#kh').textContent = 'Kamera izni verilmedi. Tarayıcı ayarlarından bu siteye kamera izni verin.'; return; }
     const v = $('#v'); v.srcObject = AKIS; try { await v.play(); } catch (e) {}
     $('#bas').style.display = 'none';
-    try { const tr = AKIS.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap.torch) { const b = $('#isik'); b.hidden = false; let on = false; b.onclick = () => { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }; } if (cap.focusMode && cap.focusMode.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) {}
+    try { const tr = AKIS.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; const b = $('#isik'); b.hidden = !cap.torch; if (cap.torch) { let on = false; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { on = !on; b.setAttribute('aria-pressed', String(on)); tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }; } if (cap.focusMode && cap.focusMode.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) {}
+    try { const kam = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), c = $('#cevir'); c.hidden = kam.length < 2;
+      c.onclick = () => { const su = AKIS.getVideoTracks()[0].getSettings().deviceId, i = kam.findIndex(d => d.deviceId === su), n = kam[(i + 1) % kam.length]; try { localStorage.setItem('marifa.okutKamera', n.deviceId); } catch (e) {} kamera(); }; } catch (e) {}
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
-    await coz(); dongu();
+    if (!DET && !ZW) await coz(); if (!DONGU) { DONGU = true; dongu(); }
   }
   async function coz() {
     if ('BarcodeDetector' in window) { try { const f = (await BarcodeDetector.getSupportedFormats()).filter(x => ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'qr_code', 'data_matrix', 'codabar'].includes(x)); if (f.length) DET = new BarcodeDetector({ formats: f }); } catch (e) {} }

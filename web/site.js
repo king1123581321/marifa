@@ -42,7 +42,7 @@
   /* ---------- Görünüm ---------- */
   function ust() { const h = hesap(); return (BILGI.test ? '<div class="test">Deneme modu: kartınızdan para çekilmez.</div>' : '') + `<header><div class="hd"><div class="brand" data-x="ana">${esc(BILGI.magaza.toLocaleUpperCase('tr'))}</div><button class="cartb" data-x="sepet" aria-label="Sepet">Sepet<i>${h.adet}</i></button></div></header>`; }
   function alt() { const s = BILGI.satici || {}; return `<footer><div class="ft"><b style="color:var(--ink)">${esc(s.unvan || BILGI.magaza)}</b><div>${esc(s.adres || '')}</div><div>${esc([s.tel, s.eposta].filter(Boolean).join(' · '))}</div>${s.vkn ? `<div>Vergi no: ${esc(s.vkn)}${s.mersis ? ' · MERSİS: ' + esc(s.mersis) : ''}</div>` : ''}<div>${Object.keys(BASLIK).map(k => `<button data-x="metin" data-k="${k}">${BASLIK[k]}</button>`).join(' · ')}</div><div>Ödemeler iyzico güvencesiyle alınır. Kart bilgileriniz bize ulaşmaz.</div></div></footer>`; }
-  function kart(u) { return `<article class="card"><button class="im" data-x="urun" data-id="${esc(u.id)}" aria-label="${esc(u.n)}" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></button><div class="in"><h3>${esc(u.n)}</h3>${u.v ? `<div class="mut">${esc(u.v)}</div>` : ''}<div class="pr">${TL(u.p)}</div>${u.stok <= 0 ? '<div class="sold">Tükendi</div>' : u.stok <= 3 ? `<div class="few">Son ${u.stok} adet</div>` : ''}<button class="btn a" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button></div></article>`; }
+  function kart(u) { return `<article class="card"><button class="im" data-x="urun" data-id="${esc(u.id)}" aria-label="${esc(u.n)}" ${okImg(u.img) ? `data-bg="${esc(u.img)}"` : ''}></button><div class="in"><h3>${esc(u.n)}</h3>${u.v ? `<div class="mut">${esc(u.v)}</div>` : ''}<div class="pr">${TL(u.p)}</div>${u.stok <= 0 ? '<div class="sold">Tükendi</div>' : u.stok <= 3 ? `<div class="few">Son ${u.stok} adet</div>` : ''}<button class="btn a" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button></div></article>`; }
   function liste() {
     const kats = [...new Set(URUN.map(u => u.cat).filter(Boolean))], q = Q.toLocaleLowerCase('tr'), xs = URUN.filter(u => (!KAT || u.cat === KAT) && (!q || (u.n + ' ' + u.v).toLocaleLowerCase('tr').includes(q)));
     return `<input class="srch" type="search" placeholder="Ürün ara" aria-label="Ürün ara" value="${esc(Q)}" data-q="1">${kats.length > 1 ? `<div class="chips"><button data-x="kat" data-k="" aria-pressed="${!KAT}">Tümü</button>${kats.map(k => `<button data-x="kat" data-k="${esc(k)}" aria-pressed="${KAT === k}">${esc(k)}</button>`).join('')}</div>` : ''}
@@ -86,8 +86,18 @@
     if (PANEL === 'sepet') pn = sepetPaneli(); else if (PANEL === 'odeme') pn = odemePaneli(); else if (PANEL === 'urun') pn = urunPaneli(); else if (PANEL.startsWith('metin:')) { const k = PANEL.slice(6); pn = `<h2>${BASLIK[k]}<button data-x="${FORM._geri || 'kapat'}" aria-label="Kapat">×</button></h2><div class="doc">${esc(METIN[k]())}</div>`; }
     const odak = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.q, pos = odak ? document.activeElement.selectionStart : 0;
     app.innerHTML = ust() + `<main>${sc || liste()}</main>` + alt() + (pn ? `<div class="ov" data-x="disari"><div class="pn${PANEL === 'urun' || PANEL.startsWith('metin:') ? ' md' : ''}" role="dialog" aria-modal="true">${pn}</div></div>` : '');
-    if (odak) { const i = $('[data-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }
+    if (odak) { const i = $('[data-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }    tembel();
   }
+  // Ürün fotoğrafları ekrana yaklaşınca yüklenir (uzun listede veri ve pil tasarrufu)
+  let GOZ = null;
+  function tembel() {
+    const xs = document.querySelectorAll('[data-bg]'); if (!xs.length) return;
+    const yukle = el => { const u = el.dataset.bg; if (okImg(u)) el.style.backgroundImage = "url('" + u + "')"; el.removeAttribute('data-bg'); };
+    if (!('IntersectionObserver' in window)) return xs.forEach(yukle);
+    GOZ = GOZ || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { GOZ.unobserve(e.target); yukle(e.target); } }), { rootMargin: '300px' });
+    xs.forEach(el => GOZ.observe(el));
+  }
+  function duyur(m) { let d = document.getElementById('duyuru'); if (!d) { d = document.createElement('div'); d.id = 'duyuru'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite'); d.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(d); } d.textContent = ''; setTimeout(() => d.textContent = m, 50); }
   function formAl() { const f = $('#of'); if (!f) return; for (const el of f.elements) if (el.name) FORM[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
 
   document.addEventListener('click', e => {
@@ -98,7 +108,7 @@
     else if (x === 'kapat' || x === 'disari') PANEL = '';
     else if (x === 'kat') KAT = b.dataset.k;
     else if (x === 'urun') { SECILI = b.dataset.id; PANEL = 'urun'; }
-    else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok <= 0) return; SEPET[u.id] = Math.min(u.stok, (SEPET[u.id] || 0) + 1); sepetKaydet(); if (PANEL !== 'sepet') PANEL = 'sepet'; }
+    else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok <= 0) return; SEPET[u.id] = Math.min(u.stok, (SEPET[u.id] || 0) + 1); sepetKaydet(); duyur(u.n + ' sepete eklendi'); if (PANEL !== 'sepet') PANEL = 'sepet'; }
     else if (x === 'az') { const id = b.dataset.id; SEPET[id] = (SEPET[id] || 0) - 1; if (SEPET[id] <= 0) delete SEPET[id]; sepetKaydet(); }
     else if (x === 'odeme') { PANEL = 'odeme'; HATA = ''; }
     else if (x === 'metin') { e.preventDefault(); FORM._geri = PANEL === 'odeme' ? 'odemeye' : 'kapat'; PANEL = 'metin:' + b.dataset.k; }

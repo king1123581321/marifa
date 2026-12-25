@@ -26,5 +26,19 @@
     try { await call('/api/basvuru/dogrula', { t, kod: $('#kod').value }); show('#dog', false); show('#son', true); }
     catch (x) { $('#e2').textContent = x.message; } finally { $('#b2').disabled = false; }
   });
+  // Alan bazlı anlık denetim: hata alanın altında yazılır, ekran okuyucuya bildirilir; gönderimde ilk hatalı alana gidilir
+  const tcOk = t => { if (!/^[1-9]\d{10}$/.test(t)) return false; const d = t.split('').map(Number), a = d[0] + d[2] + d[4] + d[6] + d[8], b = d[1] + d[3] + d[5] + d[7]; return ((a * 7 - b) % 10 + 10) % 10 === d[9] && d.slice(0, 10).reduce((x, y) => x + y, 0) % 10 === d[10]; };
+  const telOk = p => { let s = String(p || '').replace(/\D/g, ''); if (s.startsWith('90') && s.length === 12) s = '0' + s.slice(2); if (s.length === 10 && s[0] === '5') s = '0' + s; return /^05\d{9}$/.test(s); };
+  const KURAL = { ad: v => v.trim().split(/\s+/).filter(Boolean).length >= 2 ? '' : 'Adınızı ve soyadınızı yazın.', tc: v => !v || tcOk(v.replace(/\D/g, '')) ? '' : 'T.C. kimlik numarası geçersiz görünüyor.',
+    tel: v => telOk(v) ? '' : 'Cep telefonu 05XX XXX XX XX biçiminde olmalı.', eposta: v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'E-posta adresi geçersiz.',
+    il: v => v.trim() ? '' : 'İl gerekli.', ilce: v => v.trim() ? '' : 'İlçe gerekli.', adres: v => v.trim() ? '' : 'Açık adres gerekli.' };
+  function denetle(el) { const k = KURAL[el.name]; if (!k) return ''; const m = k(el.value || ''); let n = document.getElementById('h_' + el.name);
+    if (!n) { n = document.createElement('div'); n.id = 'h_' + el.name; n.className = 'err'; n.style.margin = '4px 0 0'; el.insertAdjacentElement('afterend', n); el.setAttribute('aria-describedby', n.id); }
+    n.textContent = m; el.setAttribute('aria-invalid', m ? 'true' : 'false'); return m; }
+  $('#f').addEventListener('blur', e => { if (e.target.name && KURAL[e.target.name] && e.target.value) denetle(e.target); }, true);
+  $('#f').addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true') denetle(e.target); });
+  document.addEventListener('submit', e => { if (e.target.id !== 'f') return; let ilk = null; for (const el of e.target.elements) if (el.name && KURAL[el.name] && denetle(el) && !ilk) ilk = el;
+    if (!ilk && !e.target.elements.aydinlatma.checked) { $('#e1').textContent = 'Aydınlatma metnini okuduğunuzu onaylayın.'; ilk = e.target.elements.aydinlatma; }
+    if (ilk) { e.preventDefault(); e.stopImmediatePropagation(); ilk.focus(); } }, true);
   ac();
 })();
