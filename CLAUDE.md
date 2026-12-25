@@ -6,7 +6,7 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 ## Yapı
 | Klasör | İçerik |
 |---|---|
-| `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app26.js` (+ yeni modüller; 37 çakışma/kilit, 38 tasarım dili ve tema, 39 menü/Ayarlar Merkezi/Ctrl+K, 40 POS + sanal klavye), `fb.js` (çok kullanıcılı katman), `*head.html` |
+| `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app26.js` (+ yeni modüller; 37 çakışma/kilit, 38 tasarım dili ve tema, 39 menü/Ayarlar Merkezi/Ctrl+K, 40 POS + sanal klavye, 41 sipariş masası/Excel eşleme/mesaj sayacı/imza iptali), `fb.js` (çok kullanıcılı katman), `*head.html` |
 | `kaynak/yerel/` | Yerel/bulut sunucuya bağlanan katman (`yerel.js`, `yerel-sdk.js`) |
 | `kaynak/firebase/` | Firebase sürümü: `firestore.rules`, `functions/index.js`, vitrin/fiyat sayfaları |
 | `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `kurallar.js` (rol/yetki kuralları), `stok.js` (ortak stok hesabı), `tarih.js` (TR saati, Trendyol tarihi), `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt), `sms.js` (Netgsm), `online.js` (internet sitesi, iyzico, Trendyol siparişleri, bildirimler), `okut.js` (telefonla barkod okutma) |

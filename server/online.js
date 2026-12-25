@@ -148,7 +148,8 @@ module.exports = function (X) {
   let tyMesgul = false;
   async function tyCek() {
     const t = TY(); if (tyMesgul || !t || !t.bagli() || C.ty.siparis === false) return { yeni: 0 };
-    if (KL && !KL.bizde('trendyol')) return { yeni: 0, baska: KL.durum('trendyol').sunucu }; // başka sunucu çekiyor tyMesgul = true; let yeni = 0;
+    if (KL && !KL.bizde('trendyol')) return { yeni: 0, baska: KL.durum('trendyol').sunucu }; // başka sunucu çekiyor
+    tyMesgul = true; let yeni = 0;
     try {
       for (const st of ['Created', 'Picking', 'Invoiced']) for (const pk of await tyGet(st)) if (!C.ty.paket[pk.id] && tyYeniMi(pk.orderDate, C.ty.ilk, C.ty.tarihKaydirDk)) { tyYeni(pk); yeni++; }
       for (const pk of await tyGet('Cancelled,UnSupplied')) { const id = C.ty.paket[pk.id], d = id && (DOCS.get('online/' + id) || {}).d; if (d && d.durum !== 'iptal') { const n = durumYaz(id, 'iptal', 'Trendyol'); const o = (DOCS.get('orders/' + d.oid) || {}).d; if (o && o.status !== 'cancel') serverWrite('orders/' + d.oid, { ...o, status: 'cancel', cancelAt: nowISO(), cancelWhy: 'Trendyol iptal' }); if (d.durum !== 'kargo') bildirSonra(n, 'iptal'); } }

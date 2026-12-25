@@ -46,12 +46,28 @@ module.exports = function (X) {
         satirlar: (Array.isArray(b.satirlar) ? b.satirlar : []).slice(0, 200).map(l => ({ ad: temiz(l.n, 160), mik: temiz(l.q, 30), tutar: Math.round(+l.t || 0) })) });
       return send(res, 200, { id, t, adresler: adresler(req), guvenli: X.secure() });
     }
+    /* ---- Personel: bir satışın imza bağlantıları (durum) ve iptal ---- */
+    if (p === '/api/basvuru/imza-liste' && M === 'GET') {
+      const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; if (!x || !x.isStaff) return send(res, 403, { error: 'Yetkiniz yok' });
+      const oid = String(u.searchParams.get('oid') || ''), n = Date.now();
+      return send(res, 200, { liste: docs().filter(([, d]) => d.tur === 'imza' && d.oid === oid).map(([id, d]) => ({ id, kind: d.kind, at: d.at, exp: d.exp, st: d.st === 'bekle' && n > Date.parse(d.exp) ? 'sure' : d.st, by: d.by || '' })).sort((a, b) => String(b.at).localeCompare(String(a.at))) });
+    }
+    if (p === '/api/basvuru/imza-iptal' && M === 'POST') {
+      const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; if (!x || !x.isStaff) return send(res, 403, { error: 'Yetkiniz yok' });
+      const b = await body(req, 1024), id = String(b.id || ''), d = (DOCS.get('basvuru/' + id) || {}).d;
+      if (!/^[a-f0-9]{12}$/.test(id) || !d || d.tur !== 'imza') return send(res, 404, { error: 'Bağlantı bulunamadı' });
+      if (d.st !== 'bekle') return send(res, 409, { error: d.st === 'imzali' ? 'Sözleşme zaten imzalandı; bağlantı iptal edilemez.' : 'Bağlantı zaten kapalı.' });
+      serverWrite('basvuru/' + id, { ...d, st: 'iptal', iptalAt: new Date().toISOString(), iptalBy: se.email || '', metin: '', satirlar: [] });
+      serverAudit('Uzaktan imza bağlantısı iptal edildi', d.oid, se.uid, se.email);
+      return send(res, 200, { ok: true });
+    }
     /* ---- Müşteri (girişsiz, yalnızca bağlantıdaki anahtarla) ---- */
     if (limit(ip)) return send(res, 429, { error: 'Çok fazla deneme. Bir dakika sonra tekrar deneyin.' });
     if (p === '/api/basvuru/ac' && M === 'GET') {
       const h = byToken(u.searchParams.get('t')); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });
       const [, d] = h, s = ayar(); if (Date.now() > Date.parse(d.exp) && d.st === 'bekle') return send(res, 410, { error: 'Bağlantının süresi doldu. Mağazadan yeni QR kod isteyin.' });
       if (d.tur === 'imza') {
+        if (d.st === 'iptal') return send(res, 410, { error: 'Bu bağlantı mağaza tarafından iptal edildi. Gerekirse mağazadan yeni bağlantı isteyin.' });
         if (Date.now() > Date.parse(d.exp)) return send(res, 410, { error: 'Bağlantının süresi doldu. Mağazadan yeni bağlantı isteyin.' });
         const o = (DOCS.get('orders/' + d.oid) || {}).d || {}, c = (DOCS.get('customers/' + o.cid) || {}).d || {};
         return send(res, 200, { tur: 'imza', st: d.st, kind: d.kind, magaza: s.name || 'Mağaza', belge: { no: d.oid, tarih: o.date || '', musteri: c.name || '', kefil: o.guar ? o.guar.name : '', metin: d.metin,
@@ -79,7 +95,7 @@ module.exports = function (X) {
     }
     if (p === '/api/basvuru/imzala' && M === 'POST') {
       const b = await body(req, 600000), h = byToken(b.t); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });
-      const [id, d] = h; if (d.tur !== 'imza') return send(res, 400, { error: 'Geçersiz istek' }); if (d.st !== 'bekle') return send(res, 409, { error: 'Sözleşme zaten imzalandı.' });
+      const [id, d] = h; if (d.tur !== 'imza') return send(res, 400, { error: 'Geçersiz istek' }); if (d.st !== 'bekle') return send(res, 409, { error: d.st === 'iptal' ? 'Bu bağlantı iptal edildi.' : 'Sözleşme zaten imzalandı.' });
       if (Date.now() > Date.parse(d.exp)) return send(res, 410, { error: 'Bağlantının süresi doldu.' });
       const img = String(b.img || ''), ad = temiz(b.ad, 80);
       if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 500000 || img.length < 2000) return send(res, 400, { error: 'İmza alınamadı. Lütfen tekrar imzalayın.' });
