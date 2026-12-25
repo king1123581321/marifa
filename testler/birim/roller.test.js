@@ -1,0 +1,71 @@
+'use strict';
+// Rol matrisi: owner/admin/staff (personel)/tailor (terzi)/ekran (müşteri ekranı). Kurallar: server/kurallar.js
+const test = require('node:test'), assert = require('node:assert/strict');
+const DOCS = new Map(), AUTH = { users: {} };
+const K = require('../../server/kurallar.js')({ DOCS, AUTH: () => AUTH });
+const kul = { own: 'owner', adm: 'admin', per: 'staff', ter: 'tailor', ekr: 'ekran', yok: 'none' };
+for (const [u, role] of Object.entries(kul)) DOCS.set('users/' + u, { d: { role, br: 'MERKEZ' }, v: 1 });
+DOCS.set('users/mfa', { d: { role: 'admin', mfa: true }, v: 1 });
+const se = (uid, second = false) => ({ uid, second, key: 'k' + uid });
+const get = p => (DOCS.get(p) || {}).d;
+const oku = (u, p, d = {}) => K.canRead(se(u), p, d);
+const yaz = (u, p, once, sonra, t = 1) => K.canWrite(se(u), p, once, sonra, get, q => q === p ? sonra : get(q), t);
+
+test('maliyet/kâr koleksiyonları (ADMIN_C) personele kapalı', () => {
+  for (const c of K.ADMIN_C) {
+    assert.equal(oku('per', c + '/x'), false, 'personel ' + c + ' okuyamamalı');
+    assert.equal(oku('ter', c + '/x'), false); assert.equal(oku('ekr', c + '/x'), false);
+    assert.equal(oku('adm', c + '/x'), true); assert.equal(oku('own', c + '/x'), true);
+    assert.equal(yaz('per', c + '/x', null, { a: 1 }), false, 'personel ' + c + ' yazamamalı');
+  }
+});
+test('personel ürün açar/günceller ama satış fiyatını (priceK) değiştiremez, silemez', () => {
+  const p = { name: 'Havlu', priceK: 64900 };
+  assert.equal(yaz('per', 'products/p1', null, p), true);
+  assert.equal(yaz('per', 'products/p1', p, { ...p, name: 'Havlu 4lü' }), true);
+  assert.equal(yaz('per', 'products/p1', p, { ...p, priceK: 59900 }), false);
+  assert.equal(yaz('per', 'products/p1', p, null), false);
+  assert.equal(yaz('adm', 'products/p1', p, { ...p, priceK: 59900 }), true);
+});
+test('terzi: müşteri, sipariş, ürün, kasa okuyamaz; iş emrinde yalnızca aşama alanları', () => {
+  for (const c of ['customers', 'orders', 'products', 'cash', 'costs', 'online', 'basvuru', 'settings']) assert.equal(oku('ter', c + '/x', { br: 'MERKEZ' }), false, 'terzi ' + c);
+  assert.equal(oku('ter', 'wjobs/w1'), true);
+  const w = { stage: 'olcu', st: 'acik', items: [{ n: 'Perde' }] };
+  assert.equal(yaz('ter', 'wjobs/w1', w, { ...w, stage: 'kesildi', st: 'acik', tby: 'ter' }), true);
+  assert.equal(yaz('ter', 'wjobs/w1', w, { ...w, stage: 'teslim' }), false, 'terzi yalnızca kesildi/dikildi');
+  assert.equal(yaz('ter', 'wjobs/w1', w, { ...w, stage: 'dikildi', items: [] }), false, 'terzi başka alan değiştiremez');
+});
+test('BİLİNEN DURUM: terzi tüm iş emirlerini okuyabilir (birden çok terzide kişiye özel filtre yok)', () => {
+  assert.equal(oku('ter', 'wjobs/baska-terzinin-isi', { tailor: 'baska' }), true);
+});
+test('müşteri ekranı: yalnızca ekran, ayar, kampanya, medya, fotoğraf', () => {
+  for (const c of ['display', 'settings', 'camps', 'media', 'photos']) assert.equal(oku('ekr', c + '/x'), true, c);
+  for (const c of ['products', 'customers', 'orders', 'costs', 'cash', 'online', 'audit']) assert.equal(oku('ekr', c + '/x', { br: 'MERKEZ' }), false, c);
+});
+test('online siparişlere yalnızca sunucu yazar (istemci rolü fark etmez)', () => {
+  for (const u of Object.keys(kul)) assert.equal(yaz(u, 'online/web-1', null, { durum: 'yeni' }), false, u);
+  assert.equal(oku('per', 'online/web-1'), true); assert.equal(oku('ter', 'online/web-1'), false);
+});
+test('denetim kaydı: yalnızca yönetici okur, kişi kendi adına ve aynı istek zamanıyla yazar', () => {
+  assert.equal(oku('per', 'audit/a'), false); assert.equal(oku('adm', 'audit/a'), true);
+  assert.equal(yaz('per', 'audit/a', null, { uid: 'per', ts: 5 }, 5), true);
+  assert.equal(yaz('per', 'audit/a', null, { uid: 'adm', ts: 5 }, 5), false);
+  assert.equal(yaz('adm', 'audit/a', { uid: 'adm', ts: 5 }, { uid: 'adm', ts: 5, x: 1 }, 5), false, 'denetim kaydı değiştirilemez');
+});
+test('kasa: personel yalnızca kendi şubesi', () => {
+  assert.equal(oku('per', 'cash/c', { br: 'MERKEZ' }), true); assert.equal(oku('per', 'cash/c', { br: 'SUBE2' }), false);
+  assert.equal(yaz('per', 'cash/c', null, { br: 'SUBE2', amt: 100 }), false);
+});
+test('rol yükseltme yok: personel kendi rolünü değiştiremez, kimse sahip yapılamaz', () => {
+  assert.equal(yaz('per', 'users/per', { role: 'staff' }, { role: 'admin' }), false);
+  assert.equal(yaz('adm', 'users/per', { role: 'staff' }, { role: 'owner' }), false);
+  assert.equal(yaz('adm', 'users/per', { role: 'staff' }, { role: 'admin' }), true);
+});
+test('2FA açık hesap ikinci adım olmadan yetkisiz sayılır', () => {
+  assert.equal(K.canRead(se('mfa', false), 'costs/x', {}), false);
+  assert.equal(K.canRead(se('mfa', true), 'costs/x', {}), true);
+});
+test('girişsiz ve rolsüz kullanıcı hiçbir şey okuyamaz (herkese açık katalog hariç)', () => {
+  for (const c of ['products', 'customers', 'orders', 'settings', 'costs']) { assert.equal(K.canRead(null, c + '/x', { br: 'MERKEZ' }), false, c); assert.equal(oku('yok', c + '/x', { br: 'MERKEZ' }), false, c); }
+  assert.equal(K.canRead(null, 'pub/x', {}), true);
+});

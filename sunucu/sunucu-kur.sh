@@ -34,7 +34,7 @@ id marifa >/dev/null 2>&1 || useradd --system --home /opt/marifa --shell /usr/sb
 mkdir -p /opt/marifa/veri
 rm -rf /opt/marifa/public
 cp -r server.js esitleme.js csp.txt public /opt/marifa/
-cp -f yedek.js araclar.js basvuru.js sms.js online.js okut.js surum.json /opt/marifa/ 2>/dev/null || true
+cp -f ./*.js surum.json /opt/marifa/ 2>/dev/null || true   # tüm sunucu modülleri (kurallar, stok, tarih, eklentiler)
 IP="$(curl -4 -fs https://api.ipify.org || hostname -I | awk '{print $1}')"
 if [ -z "$DOMAIN" ]; then
   if [ -f /opt/marifa/alan-adi ]; then DOMAIN="$(cat /opt/marifa/alan-adi)"; else DOMAIN="$(echo "$IP" | tr . -).sslip.io"; fi

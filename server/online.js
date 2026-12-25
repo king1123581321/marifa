@@ -13,8 +13,9 @@ module.exports = function (X) {
   // İlk çalıştırmada eski Trendyol siparişleri içeri alınmaz (stok iki kez düşmesin); yalnızca bundan sonrakiler
   if (!C.ty.ilk) { C.ty.ilk = Date.now(); try { fs.mkdirSync(DATA, { recursive: true }); kaydet(); } catch (e) {} }
   const nowISO = () => new Date().toISOString();
-  const TR = () => new Date(Date.now() + 3 * 3600e3); // Türkiye UTC+3 (yaz saati yok)
-  const trGun = () => TR().toISOString().slice(0, 10);
+  const { trDate, trGun: trGun0, tyYeniMi } = require('./tarih.js'); // Türkiye UTC+3, Trendyol tarih düzeltmesi
+  const TR = () => trDate();
+  const trGun = () => trGun0();
   const TL = k => (Math.round(k || 0) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
   const temiz = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const tel10 = p => { let s = String(p || '').replace(/\D/g, ''); if (s.startsWith('90') && s.length === 12) s = s.slice(2); if (s.startsWith('0') && s.length === 11) s = s.slice(1); return /^5\d{9}$/.test(s) ? s : null; };
@@ -34,14 +35,7 @@ module.exports = function (X) {
   }
 
   /* ================= Stok (istemcideki calc() ile aynı) ================= */
-  function stoklar() {
-    const st = {};
-    for (const [id, p] of col('products')) st[id] = p.stock0 || 0;
-    for (const [, a] of col('adj')) if (a.pid in st) st[a.pid] += a.qty || 0;
-    for (const [, o] of col('orders')) if (o.status !== 'cancel') for (const l of o.lines || []) if (l.pid in st) st[l.pid] -= (l.qty - (l.ret || 0));
-    for (const [, d] of col('dowry')) for (const it of d.items || []) if (it.st === 'rez' && it.pid in st) st[it.pid] -= it.qty;
-    return st;
-  }
+  const stoklar = () => require('./stok.js').stokDepodan(DOCS).st; // ortak stok hesabı (server/stok.js)
   const satilir = p => p && p.web === true && !p.svc && p.unit !== 'metre' && (p.priceK || 0) > 0;
   const varyant = p => [p.vno ? 'Var. ' + p.vno : '', p.color, p.size].filter(Boolean).join(' · ');
 
@@ -153,7 +147,7 @@ module.exports = function (X) {
   async function tyCek() {
     const t = TY(); if (tyMesgul || !t || !t.bagli() || C.ty.siparis === false) return { yeni: 0 }; tyMesgul = true; let yeni = 0;
     try {
-      for (const st of ['Created', 'Picking', 'Invoiced']) for (const pk of await tyGet(st)) if (!C.ty.paket[pk.id] && (+pk.orderDate || 0) >= C.ty.ilk) { tyYeni(pk); yeni++; }
+      for (const st of ['Created', 'Picking', 'Invoiced']) for (const pk of await tyGet(st)) if (!C.ty.paket[pk.id] && tyYeniMi(pk.orderDate, C.ty.ilk, C.ty.tarihKaydirDk)) { tyYeni(pk); yeni++; }
       for (const pk of await tyGet('Cancelled,UnSupplied')) { const id = C.ty.paket[pk.id], d = id && (DOCS.get('online/' + id) || {}).d; if (d && d.durum !== 'iptal') { const n = durumYaz(id, 'iptal', 'Trendyol'); const o = (DOCS.get('orders/' + d.oid) || {}).d; if (o && o.status !== 'cancel') serverWrite('orders/' + d.oid, { ...o, status: 'cancel', cancelAt: nowISO(), cancelWhy: 'Trendyol iptal' }); if (d.durum !== 'kargo') bildirSonra(n, 'iptal'); } }
       for (const pk of await tyGet('Shipped,Delivered')) { const id = C.ty.paket[pk.id], d = id && (DOCS.get('online/' + id) || {}).d; if (d && (d.durum === 'yeni' || d.durum === 'paket')) durumYaz(id, 'kargo', 'Trendyol (kargo teslim aldı)', { takip: String(pk.cargoTrackingNumber || d.takip || ''), firma: temiz(pk.cargoProviderName || d.firma, 60), kargoAt: nowISO() }); }
       C.ty.son = { at: nowISO(), yeni }; delete C.ty.hata; kaydet(); return { yeni };

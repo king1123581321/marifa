@@ -37,15 +37,8 @@ module.exports = function (X) {
   /* ---------- Trendyol ---------- */
   let TY = rd(TYF, {}); TY.sent = TY.sent || {}; const saveTY = () => write(TYF, JSON.stringify(TY));
   const col = c => { const o = []; for (const [p, x] of DOCS) if (p.startsWith(c + '/')) o.push([p.slice(c.length + 1), x.d]); return o; };
-  function stoklar() {
-    // İstemcideki calc() ile aynı: başlangıç + düzeltmeler − satışlar (iadeler hariç) − çeyiz rezervleri
-    const st = {}, prod = {};
-    for (const [id, p] of col('products')) { prod[id] = p; st[id] = p.stock0 || 0; }
-    for (const [, a] of col('adj')) if (a.pid in st) st[a.pid] += a.qty || 0;
-    for (const [, o] of col('orders')) if (o.status !== 'cancel') for (const l of o.lines || []) if (l.pid in st) st[l.pid] -= (l.qty - (l.ret || 0));
-    for (const [, d] of col('dowry')) for (const it of d.items || []) if (it.st === 'rez' && it.pid in st) st[it.pid] -= it.qty;
-    return { st, prod };
-  }
+  // Stok hesabı ortak modülde (server/stok.js), istemcideki calc() ile aynı
+  const stoklar = () => require('./stok.js').stokDepodan(DOCS);
   function hazirla() {
     const { st, prod } = stoklar(), today = new Date().toISOString().slice(0, 10), items = [], fark = Number(TY.fark) || 0;
     for (const [id, p] of Object.entries(prod)) {

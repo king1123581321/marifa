@@ -6,10 +6,10 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 ## Yapı
 | Klasör | İçerik |
 |---|---|
-| `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app15.js`, `fb.js` (çok kullanıcılı katman), `*head.html` |
+| `kaynak/moduller/` | Arayüz modülleri: `lib.js`, `app.js` … `app22.js` (+ yeni modüller), `fb.js` (çok kullanıcılı katman), `*head.html` |
 | `kaynak/yerel/` | Yerel/bulut sunucuya bağlanan katman (`yerel.js`, `yerel-sdk.js`) |
 | `kaynak/firebase/` | Firebase sürümü: `firestore.rules`, `functions/index.js`, vitrin/fiyat sayfaları |
-| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt), `sms.js` (Netgsm), `online.js` (internet sitesi, iyzico, Trendyol siparişleri, bildirimler), `okut.js` (telefonla barkod okutma) |
+| `server/` | Node.js sunucusu (bağımlılıksız): `server.js`, `kurallar.js` (rol/yetki kuralları), `stok.js` (ortak stok hesabı), `tarih.js` (TR saati, Trendyol tarihi), `esitleme.js` (bulut↔mağaza), `yedek.js` (şifreli yedek, Drive, güncelleme), `araclar.js` (TCMB, Trendyol), `basvuru.js` (müşteri QR öz-kayıt), `sms.js` (Netgsm), `online.js` (internet sitesi, iyzico, Trendyol siparişleri, bildirimler), `okut.js` (telefonla barkod okutma) |
 | `electron/` | Windows/Mac uygulaması |
 | `scripts/` | `derle.py` (arayüzü derler), `mobil-hazirla.js`, `android-yama.js`, `surum.js`, `vendor.js` |
 | `web/` | **Derleme çıktısı – elle düzenleme.** `python3 scripts/derle.py` üretir |
@@ -17,8 +17,9 @@ Sahibi Yasir. **Kullanıcıyla her zaman Türkçe, kısa ve telefondan okunur bi
 
 ## Çalışma kuralları
 1. Arayüz değişikliği = yeni modül `kaynak/moduller/appNN.js` (var olan işlevleri sarmalayarak: `const eski=V.satis; V.satis=()=>eski()+…`). Yeni modülü `scripts/derle.py` içindeki `SIRA` listesinin sonuna ekle.
-2. Her değişiklikten sonra: `python3 scripts/derle.py` (sözdizimi denetimi dahil) ve `node scripts/kontrol.js`.
-3. Yeni veri koleksiyonu eklersen **üç yere** kural yaz: `server/server.js` (canRead/canWrite), `kaynak/firebase/firestore.rules`, günlük yedek listesi (`DAILY_C`).
+2. Her değişiklikten sonra: `python3 scripts/derle.py` (sözdizimi denetimi dahil) ve `node scripts/kontrol.js` (sözdizimi + `testler/birim` birim testleri; yalnızca sözdizimi için `--hizli`).
+3. Yeni veri koleksiyonu eklersen kuralları **üç yerde** tanımla: `server/kurallar.js` (canRead/canWrite; personelin günlük okuyup yazdığı koleksiyonlar `DAILY_C` yetki grubundadır), `kaynak/firebase/firestore.rules` ve `testler/birim/roller.test.js`. Yedek her zaman tüm veriyi alır (`db.json`); ayrı bir yedek listesi yoktur.
+   Stok hesabını değiştirirsen `server/stok.js` ile istemcideki `calc()` birlikte değişir; `testler/birim/stok.test.js` ikisinin eşitliğini denetler.
 4. Sürüm çıkarmak: `surum.txt` numarasını büyüt (2.0.1 gibi), commit + push. GitHub Actions Windows/Mac/Android/sunucu paketlerini üretir. Etiket (tag) göndermek gerekmez.
 5. `main` dalına doğrudan büyük değişiklik gönderme: dal aç, test et, sonra birleştir.
 
