@@ -74,3 +74,14 @@ test('toptan: firma/alış/cari hareket ADMIN_C içinde; toptan sipariş persone
   assert.equal(oku('per', 'firms/f'), true); assert.equal(oku('ter', 'firms/f'), false); assert.equal(yaz('per', 'firms/f', null, { name: 'x' }), false); assert.equal(yaz('adm', 'firms/f', null, { name: 'x' }), true);
   assert.equal(oku('per', 'wh_orders/w'), true); assert.equal(oku('ter', 'wh_orders/w'), false); assert.equal(oku('ekr', 'wh_orders/w'), false);
 });
+
+test('paket şablonları (bundles): personel okur, terzi ve ekran okumaz; yalnızca yönetici yazar; kuruş/cm tam sayı ve maliyet alanı yok', () => {
+  const b = { ad: 'Çeyiz', kategori: 'ceyiz', hedefButceK: 5000000, indirim: { tip: 'yuzde', deger: 1000 }, kalemler: [{ pid: 'p1', qty: 2, u: 'a', zorunlu: true }, { pid: 'p2', qty: 350, u: 'm' }], aktif: true };
+  assert.equal(oku('per', 'bundles/b'), true); assert.equal(oku('ter', 'bundles/b'), false); assert.equal(oku('ekr', 'bundles/b'), false);
+  assert.equal(yaz('per', 'bundles/b', null, b), false); assert.equal(yaz('adm', 'bundles/b', null, b), true);
+  assert.equal(yaz('adm', 'bundles/b', null, { ...b, kalemler: [{ pid: 'p2', qty: 3.5, u: 'm' }] }), false, 'ondalık metre');
+  assert.equal(yaz('adm', 'bundles/b', null, { ...b, hedefButceK: 10.5 }), false, 'ondalık kuruş');
+  assert.equal(yaz('adm', 'bundles/b', null, { ...b, indirim: { tip: 'yuzde', deger: 9000 } }), false, '%50 üstü');
+  assert.equal(yaz('adm', 'bundles/b', null, { ...b, kalemler: [{ pid: 'p1', qty: 1, u: 'a', costK: 100 }] }), false, 'maliyet alanı');
+  assert.equal(yaz('adm', 'bundles/b', b, null), true);
+});

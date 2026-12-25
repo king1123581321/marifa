@@ -140,3 +140,7 @@
  * @typedef {{firmId:string,tur:'odeme'|'tahsilat'|'mahsup',yontem:'nakit'|'havale'|'eft'|'kart'|'cek'|'senet'|'ciro'|'mahsup',tarih:string,tutarK:number,durum:'onayli'|'iptal',dekontNo?:string,aciklama?:string,invoiceId?:string,kasa?:boolean,
  *   cek?:{no:string,banka:string,vade:string,durum:string,ciroFirmId?:string,ciroHareket?:string,kaynakHareket?:string}}} CariHareket */
 /** products ek alanları: whPriceK (toptan baz fiyat; yalnızca yönetici değiştirir), koliAdet, asorti */
+/** bundles/{id} — paket şablonu (çeyiz/bebek/oda sihirbazı). Personel okur, yalnızca yönetici yazar. Maliyet alanı yazılamaz.
+ * qty: adet ya da santimetre (u:'m'); hedefButceK kuruş; indirim yüzde ise baz puan (1000 = %10, en fazla 5000), tutar ise kuruş. İndirim yalnızca tüm zorunlu kalemler stokta alınırsa uygulanır.
+ * @typedef {{ad:string,kategori:'ceyiz'|'bebek'|'oda'|'ozel',kalemler:Array<{pid:string,qty:number,u:'a'|'m',zorunlu?:boolean,alternatifler?:string[],etiket?:string}>,
+ *   hedefButceK?:number,indirim?:{tip:'yok'|'yuzde'|'tutar',deger:number},aktif?:boolean}} Bundle */

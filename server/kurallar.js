@@ -33,6 +33,7 @@ module.exports = function (X) {
     if (c === 'leases') return x.isStaff;
     if (c === 'basvuru') return x.isStaff;
     if (c === 'online') return x.isStaff; // yalnızca sunucu yazar (online.js)
+    if (c === 'bundles') return x.isStaff; // paket şablonları (maliyet içermez): personel sihirbazda kullanır, yalnızca yönetici yazar
     if (c === 'wh_orders' || c === 'firms') return x.isStaff; // firma kartı ve toptan sipariş (maliyet ve bakiye içermez); yazma: firms yalnızca yönetici // toptan sipariş/irsaliye (maliyet içermez); bakiye ve ödemeler ADMIN_C'de
     if (ADMIN_C.includes(c)) return x.isAdmin;
     if (SET_C.includes(c)) return x.isStaff || (x.isScreen && ['settings', 'camps', 'media'].includes(c));
@@ -70,6 +71,13 @@ module.exports = function (X) {
       case 'gifttix': return op === 'delete' ? x.isAdmin : op === 'update' ? x.isStaff && !('red' in B) : x.isStaff;
       case 'referrals': case 'vouchers': return op === 'create' ? x.isStaff : x.isAdmin;
       case 'firms': return x.isAdmin;
+      case 'bundles': // Paket şablonu: yalnızca yönetici; tutar kuruş, metre kalem cm (tam sayı); maliyet alanı yazılamaz
+        if (!x.isAdmin) return false; if (op === 'delete') return true;
+        return ['ceyiz', 'bebek', 'oda', 'ozel'].includes(A.kategori) && typeof A.ad === 'string' && A.ad.trim().length > 0 && A.ad.length <= 80
+          && Array.isArray(A.kalemler) && A.kalemler.length > 0 && A.kalemler.length <= 40
+          && A.kalemler.every(k => k && typeof k.pid === 'string' && Number.isInteger(k.qty) && k.qty > 0 && ['a', 'm'].includes(k.u) && !('costK' in k) && (k.alternatifler == null || (Array.isArray(k.alternatifler) && k.alternatifler.length <= 8)))
+          && (A.hedefButceK == null || (Number.isInteger(A.hedefButceK) && A.hedefButceK >= 0))
+          && (!A.indirim || A.indirim.tip === 'yok' || (['yuzde', 'tutar'].includes(A.indirim.tip) && Number.isInteger(A.indirim.deger) && A.indirim.deger >= 0 && (A.indirim.tip !== 'yuzde' || A.indirim.deger <= 5000)));
       case 'wh_orders': {
         // Personel yalnızca taslak hazırlar: onay, sevk, fatura, iptal ve silme yönetimde. Fiyat, firma grubunun toptan fiyatının altına inemez; iskonto giremez.
         if (x.isAdmin) return true; if (!x.isStaff || op === 'delete') return false;

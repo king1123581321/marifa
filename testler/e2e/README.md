@@ -21,6 +21,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `akilli_arama` | Kasada eş anlamlı/yazım hatası, öneri, Ctrl+K, eş anlamlı ekleme, sahte Meilisearch ile "Akıllı arama", düşünce yerel motora geçiş |
 | `sesli_komut` | Mikrofon → sahte whisper.cpp → onay çubuğu → sepet (adet ve cm), arama niyeti, iptal, not alanına dikte |
 | `gorsel_araclar` | Tesseract ile internetsiz fatura okuma (önizleme, güven, kuruş/cm, onaysız yazma yok), U²-Netp ile kumaş arka planı kaldırma (ilerleme, 1600 px sınırı, geri al), axe. `web/vendor` gerekir (`node scripts/vendor.js`) |
+| `paket_sihirbazi` | Yönetici şablonu arayüzden kurar (kuruş/cm, baz puan indirim) → 4 adım → sepet (yalnızca stoktakiler, indirim yalnızca onlara) ve çeyiz listesi; stoksuz kalem ön siparişe; axe |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır
