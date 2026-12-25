@@ -3,16 +3,18 @@
    Telefonda okunan her barkod kasadaki sepete eklenir (sayım/mal kabul penceresi açıksa oraya). Yalnızca MARİFA sunucusuyla çalışır. */
 if(typeof FEAT!=='undefined'){const g=FEAT.find(([n])=>/Satış/.test(n));if(g)g[1].push(['s_telokut','Telefonla barkod okutma','a:okutQr'])}
 const OKU_ON=()=>!!window.MARIFA_LOCAL&&(typeof ffOn!=='function'||ffOn('s_telokut'));
+let OKUF=0,okuFoto=()=>{};
 let OKU=null,OKUS=0,OKUT=null,OKUB=false,OKUC='',OKUH=0;
 try{OKU=JSON.parse(localStorage.getItem('marifa.okut')||'null')}catch(e){OKU=null}
 const okuKaydet=()=>{try{OKU?localStorage.setItem('marifa.okut',JSON.stringify(OKU)):localStorage.removeItem('marifa.okut')}catch(e){}};
-async function okuYeni(){const r=await window.MARIFA_LOCAL.call('/api/okut/yeni',{eski:OKU&&OKU.id||''});OKU={id:r.id,t:r.t,adresler:r.adresler||[],guvenli:!!r.guvenli,at:Date.now()};OKUS=0;okuKaydet();return OKU}
-function okuUrl(){if(!OKU)return '';const b=window.MARIFA_API_BASE||(!isLocalHost()?location.origin:(OKU.guvenli&&(OKU.adresler.find(a=>a===OKU.sec)||OKU.adresler[0]))||'');return b?b.replace(/\/+$/,'')+'/okut.html#t='+OKU.t:''}
+async function okuYeni(){const r=await window.MARIFA_LOCAL.call('/api/okut/yeni',{eski:OKU&&OKU.id||''});OKU={id:r.id,t:r.t,adresler:r.adresler||[],guvenli:!!r.guvenli,at:Date.now()};OKUS=0;OKUF=0;okuKaydet();return OKU}
+function okuUrl(m){if(!OKU)return '';const b=window.MARIFA_API_BASE||(!isLocalHost()?location.origin:(OKU.guvenli&&(OKU.adresler.find(a=>a===OKU.sec)||OKU.adresler[0]))||'');return b?b.replace(/\/+$/,'')+'/okut.html#t='+OKU.t+(m?'&m='+m:''):''}
 function okuSepet(){const c=UI.cart||[];return {adet:c.reduce((a,l)=>a+(l.u==='a'?l.qty:1),0),tutarK:c.reduce((a,l)=>a+lineAmt(l),0),son:c.length?c[c.length-1].name:''}}
 async function okuYokla(){if(!OKU||!OKU_ON()||!STARTED)return;
-  try{const r=await window.MARIFA_LOCAL.call('/api/okut/al',{id:OKU.id,son:OKUS,sepet:okuSepet()});
+  try{const r=await window.MARIFA_LOCAL.call('/api/okut/al',{id:OKU.id,son:OKUS,sonF:OKUF,sepet:okuSepet()});
     const once=OKUB;OKUB=!!r.bagli;OKUC=r.cihaz||'';if(once!==OKUB){okuBtn();okuDurum();if(OKUB)toast('📱 '+(OKUC||'Telefon')+' kasaya bağlandı');}
-    for(const k of r.kodlar||[]){OKUS=Math.max(OKUS,k.n);okuIsle(k.kod)}}
+    for(const k of r.kodlar||[]){OKUS=Math.max(OKUS,k.n);okuIsle(k.kod)}
+    for(const f of r.fotolar||[]){OKUF=Math.max(OKUF,f.n);try{okuFoto(f.img)}catch(e){}}}
   catch(e){if(/bitti|Bağlantı bitti/i.test(e.message)){OKU=null;OKUB=false;okuKaydet();okuBtn()}}}
 /* Okunan barkod nereye gider: QR'ın açıldığı ekrandaki barkod kutusu > açık sayım penceresi > ekrandaki barkod kutusu > satış */
 const OKU_ENTER=['sq','scanIn','gScan','trIn'],OKU_PH=/barkod|okutun|okut ya da|kodu yazın|MRF-H/i;

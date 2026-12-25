@@ -33,7 +33,7 @@ module.exports = function (X) {
       const b = await body(req, 1024); if (b.eski && ES.has(String(b.eski)) && ES.get(String(b.eski)).uid === se.uid) ES.delete(String(b.eski));
       for (const [id, e] of ES) if (e.uid === se.uid && ES.size > 50) ES.delete(id);
       const t = crypto.randomBytes(24).toString('hex'), id = crypto.randomBytes(6).toString('hex');
-      ES.set(id, { th: sha(t), uid: se.uid, email: se.email || '', exp: Date.now() + SURE, kod: [], seq: 0, tel: null, sepet: null });
+      ES.set(id, { th: sha(t), uid: se.uid, email: se.email || '', exp: Date.now() + SURE, kod: [], seq: 0, tel: null, sepet: null, foto: [], fseq: 0, fsay: [] });
       serverAudit('Telefon okuyucu bağlantısı oluşturuldu', 'kasa', se.uid, se.email);
       return send(res, 200, { id, t, adresler: adresler(), guvenli: X.secure() });
     }
@@ -45,7 +45,8 @@ module.exports = function (X) {
       const son = +b.son || 0, kodlar = e.kod.filter(k => k.n > son);
       e.kod = e.kod.filter(k => k.n > son - 0 && Date.now() - k.at < 120e3).slice(-50);
       if (b.sepet && typeof b.sepet === 'object') e.sepet = { adet: Math.max(0, Math.min(9999, +b.sepet.adet || 0)), tutarK: Math.max(0, Math.round(+b.sepet.tutarK || 0)), son: String(b.sepet.son || '').slice(0, 80), at: Date.now() };
-      return send(res, 200, { kodlar: kodlar.map(k => ({ n: k.n, kod: k.kod })), bagli: !!(e.tel && Date.now() - e.tel.at < 45e3), cihaz: e.tel ? e.tel.cihaz : '' });
+      const sonF = +b.sonF || 0, fotolar = (e.foto || []).filter(f => f.n > sonF); e.foto = fotolar.slice(-20);
+      return send(res, 200, { fotolar: fotolar.map(f => ({ n: f.n, img: f.img })), kodlar: kodlar.map(k => ({ n: k.n, kod: k.kod })), bagli: !!(e.tel && Date.now() - e.tel.at < 45e3), cihaz: e.tel ? e.tel.cihaz : '' });
     }
     if (p === '/api/okut/kapat' && M === 'POST') {
       if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' });
@@ -53,6 +54,17 @@ module.exports = function (X) {
       return send(res, 200, { ok: true });
     }
     /* ---- Telefon (giriş yok, yalnızca QR'daki anahtar) ---- */
+    /* ---- Telefon: fatura/irsaliye fotoğrafı ---- */
+    if (p === '/api/okut/foto' && M === 'POST') {
+      if (cok('f' + ip, 30)) return send(res, 429, { error: 'Çok fazla fotoğraf, biraz bekleyin' });
+      let b; try { b = await body(req, 7e6); } catch (er) { return send(res, 413, { error: 'Fotoğraf çok büyük' }); }
+      const r = bul(b.t); if (!r) return send(res, 404, { error: 'Bağlantının süresi doldu. Kasadaki QR kodu yeniden okutun.', bitti: true });
+      const [, e] = r, img = String(b.img || '');
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(img) || img.length > 6e6) return send(res, 400, { error: 'Fotoğraf okunamadı' });
+      const t = Date.now(); e.fsay = (e.fsay || []).filter(z => t - z < 3600e3); if (e.fsay.length >= 40) return send(res, 429, { error: 'Bir saatte en fazla 40 sayfa' });
+      e.fsay.push(t); e.fseq = (e.fseq || 0) + 1; e.foto = e.foto || []; e.foto.push({ n: e.fseq, img, at: t }); e.tel = { at: t, cihaz: e.tel ? e.tel.cihaz : 'Telefon' };
+      return send(res, 200, { ok: true, n: e.fseq });
+    }
     if (p === '/api/okut/durum' || p === '/api/okut/gonder') {
       if (cok(ip, 240)) return send(res, 429, { error: 'Çok hızlı, biraz bekleyin' });
       const b = M === 'POST' ? await body(req, 2048) : { t: u.searchParams.get('t') }, r = bul(b.t);

@@ -27,10 +27,21 @@ video{width:100%;height:100%;object-fit:cover;display:block}
 form{display:flex;gap:8px;margin:12px}form input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px;font:inherit;background:#2c2c2e;color:#fff}
 #gec{margin:0 12px 20px;font-size:14px;color:#bbb}#gec div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2c2e}
 #bitti{display:none;margin:30px 16px;text-align:center}
+.sek{display:flex;gap:6px;margin:0 12px 10px;background:#1c1c1e;border-radius:12px;padding:4px}.sek button{flex:1;border:0;border-radius:9px;padding:9px;font:inherit;font-weight:600;background:none;color:#bbb}.sek button.on{background:#3a3a3c;color:#fff}
+#foto{display:none;margin:0 12px}#foto .big{width:100%;padding:22px;font-size:18px;margin-bottom:10px}
+#fl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}#fl div{position:relative;aspect-ratio:3/4;border-radius:10px;background:#2c2c2e center/cover}#fl span{position:absolute;right:4px;bottom:4px;font-size:12px;background:rgba(0,0,0,.6);border-radius:6px;padding:1px 6px}
+#fd{color:#bbb;font-size:14px;margin-top:8px}
 </style>
 </head>
 <body>
 <header><b id="mg">MARİFA</b><span id="st"><span class="dot"></span>Bağlanıyor…</span></header>
+<div class="sek"><button type="button" id="sb" class="on">Barkod okut</button><button type="button" id="sf">Fatura / irsaliye çek</button></div>
+<div id="foto">
+  <p style="margin:0 0 12px;color:#ddd">Fatura ya da irsaliyenin her sayfasını düz bir zeminde, tamamı görünecek şekilde çekin. Fotoğraflar bilgisayara gider; yapay zekâ orada okur.</p>
+  <label class="btn big" style="display:block;text-align:center">📷 Sayfa çek<input id="fc" type="file" accept="image/*" capture="environment" hidden></label>
+  <label class="btn g big" style="display:block;text-align:center">🖼 Galeriden seç<input id="fg" type="file" accept="image/*" multiple hidden></label>
+  <div id="fd">Henüz sayfa gönderilmedi.</div><div id="fl"></div>
+</div>
 <div id="ana">
   <div id="cam"><video id="v" playsinline muted autoplay></video><div class="fr" id="fr"></div><div class="ln"></div>
     <div class="tools"><button type="button" id="isik" hidden aria-label="Fener">🔦</button></div>

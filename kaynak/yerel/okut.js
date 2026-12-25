@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
+  const MOD = /[#&]m=foto/.test(location.hash) ? 'foto' : (function () { try { return sessionStorage.getItem('marifa.okut.m') || ''; } catch (e) { return ''; } })();
+  try { sessionStorage.setItem('marifa.okut.m', MOD); } catch (e) {}
   const T = (location.hash.match(/t=([a-f0-9]{48})/) || [])[1] || (function () { try { return sessionStorage.getItem('marifa.okut') || ''; } catch (e) { return ''; } })();
   try { if (T) sessionStorage.setItem('marifa.okut', T); history.replaceState(null, '', location.pathname); } catch (e) {}
   const TL = k => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format((k || 0) / 100);
@@ -14,7 +16,7 @@
     const j = await r.json().catch(() => ({}));
     if (j.bitti) bitir(); if (!r.ok) throw new Error(j.error || 'Bağlantı hatası'); return j;
   }
-  function bitir() { BITTI = true; $('#ana').style.display = 'none'; $('#bitti').style.display = 'block'; durum('off', 'Bağlantı yok'); try { AKIS && AKIS.getTracks().forEach(t => t.stop()); } catch (e) {} }
+  function bitir() { BITTI = true; $('#ana').style.display = 'none'; $('#foto').style.display = 'none'; $('.sek').style.display = 'none'; $('#bitti').style.display = 'block'; durum('off', 'Bağlantı yok'); try { AKIS && AKIS.getTracks().forEach(t => t.stop()); } catch (e) {} }
   function durum(c, t) { $('#st').innerHTML = `<span class="dot ${c}"></span>${esc(t)}`; }
   function sepet(s) { $('#sepv').innerHTML = s ? `${s.adet} ürün · <b>${TL(s.tutarK)}</b>` : '—'; }
   function bip(ok) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.frequency.value = ok ? 1250 : 520; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .17); } catch (e) {} try { navigator.vibrate && navigator.vibrate(ok ? 60 : [40, 60, 40]); } catch (e) {} }
@@ -60,9 +62,27 @@
 
   async function yokla() { if (BITTI) return; try { const r = await api('/api/okut/durum?t=' + T); $('#mg').textContent = (r.magaza || 'MARİFA').toLocaleUpperCase('tr'); durum(r.kasaAcik ? 'on' : '', r.kasaAcik ? 'Kasaya bağlı' : 'Kasa ekranı kapalı'); sepet(r.sepet); } catch (e) { if (!BITTI) durum('off', 'Bağlantı koptu'); } }
 
+  /* ---- Fatura / irsaliye fotoğrafı ---- */
+  let FN = 0, KAMERA = false;
+  async function kucult(file) {
+    let bm; try { bm = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bm = await createImageBitmap(file); }
+    const s = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); let q = .85, d = c.toDataURL('image/jpeg', q); while (d.length > 2.5e6 && q > .4) { q -= .15; d = c.toDataURL('image/jpeg', q); } return d;
+  }
+  async function fotoGonder(files) {
+    for (const f of files) {
+      if (!/^image\//.test(f.type || 'image/')) continue; FN++; const k = FN, el = document.createElement('div'); el.innerHTML = `<span>${k} · gönderiliyor</span>`; $('#fl').appendChild(el);
+      try { const d = await kucult(f); el.style.backgroundImage = `url('${d}')`; await api('/api/okut/foto', { img: d }); el.querySelector('span').textContent = k + ' ✓'; bip(true); $('#fd').textContent = FN + ' sayfa bilgisayara gönderildi. Bitince bilgisayarda “Yapay zekâ ile oku”ya basın.'; }
+      catch (e) { el.querySelector('span').textContent = k + ' ✗'; bip(false); $('#fd').textContent = 'Gönderilemedi: ' + e.message; }
+    }
+  }
+  function sekme(m) { const f = m === 'foto'; $('#foto').style.display = f ? 'block' : 'none'; $('#ana').style.display = f ? 'none' : 'block'; $('#sf').classList.toggle('on', f); $('#sb').classList.toggle('on', !f); try { sessionStorage.setItem('marifa.okut.m', f ? 'foto' : ''); } catch (e) {} if (!f && !KAMERA) { KAMERA = true; kamera(); } }
+  $('#sb').onclick = () => sekme(''); $('#sf').onclick = () => sekme('foto');
+  ['#fc', '#fg'].forEach(s => $(s).addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; fotoGonder(fs); }));
+
   if (!T) { bitir(); return; }
   $('#ac').onclick = kamera;
   $('#el').addEventListener('submit', e => { e.preventDefault(); const i = $('#elk'), v = i.value.trim(); i.value = ''; if (v) gonder(v); });
   yokla(); setInterval(yokla, 3000);
-  kamera();
+  if (MOD === 'foto') sekme('foto'); else { KAMERA = true; kamera(); }
 })();
