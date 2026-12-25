@@ -1,0 +1,26 @@
+// Sahte dış servisler (iyzico, Trendyol, Netgsm SMS/sesli arama, WhatsApp). Yalnızca uçtan uca testler içindir.
+// Ortam: E2E_DIR (sertifika, günlük ve tetik dosyaları), E2E_MOCK_PORT (varsayılan 9444).
+const https=require('https'),fs=require('fs'),crypto=require('crypto'),path=require('path');
+const D=process.env.E2E_DIR||'/tmp/marifa-e2e',P=+(process.env.E2E_MOCK_PORT||9444),F=n=>path.join(D,n);
+const L=o=>fs.appendFileSync(F('sahte.log'),JSON.stringify(o)+'\n');
+let CB='',INIT=null,tyVerildi=false;const SEC='test-secret';
+https.createServer({key:fs.readFileSync(F('sertifika.key')),cert:fs.readFileSync(F('sertifika.crt'))},(q,r)=>{let b='';q.on('data',c=>b+=c);q.on('end',()=>{
+ const u=new URL(q.url,'https://x');L({m:q.method,p:u.pathname+u.search,auth:(q.headers.authorization||'').slice(0,20),body:b.slice(0,3000)});
+ const J=o=>{r.setHeader('content-type','application/json');r.end(JSON.stringify(o))};
+ if(u.pathname==='/payment/iyzipos/checkoutform/initialize/auth/ecom'){
+   const a=Buffer.from(q.headers.authorization.split(' ')[1],'base64').toString(),m=Object.fromEntries(a.split('&').map(x=>x.split(':')));
+   const ok=crypto.createHmac('sha256',SEC).update(m.randomKey+u.pathname+b).digest('hex')===m.signature;
+   INIT=JSON.parse(b);CB=INIT.callbackUrl;L({imzaDogru:ok,price:INIT.price,items:INIT.basketItems.map(i=>i.price)});
+   if(!ok)return J({status:'failure',errorMessage:'imza'});return J({status:'success',token:'tok123',paymentPageUrl:'https://localhost:'+P+'/odeme?token=tok123'})}
+ if(u.pathname==='/odeme'){r.setHeader('content-type','text/html');return r.end(`<html><body><h1>iyzico deneme</h1><form id=f method=post action="${CB.replace('192.0.2.2','localhost')}"><input name=token value=tok123><button id=ode>Öde</button></form></body></html>`)}
+ if(u.pathname==='/payment/iyzipos/checkoutform/auth/ecom/detail'){const x=JSON.parse(b);const res={status:'success',paymentStatus:'SUCCESS',paymentId:'P1',currency:'TRY',basketId:INIT.basketId,conversationId:x.conversationId,paidPrice:+INIT.price,price:+INIT.price,token:x.token,fraudStatus:1,installment:1};
+   res.signature=crypto.createHmac('sha256',SEC).update([res.paymentStatus,res.paymentId,res.currency,res.basketId,res.conversationId,res.paidPrice,res.price,res.token].join(':')).digest('hex');return J(res)}
+ if(u.pathname.startsWith('/integration/order/sellers/')&&q.method==='GET'){const st=u.searchParams.get('status');
+   if(st==='Created'&&fs.existsSync(F('ty_on'))&&!tyVerildi){tyVerildi=true;return J({totalPages:1,content:[{id:777001,orderNumber:'10293847',orderDate:Date.now(),customerFirstName:'Zeynep',customerLastName:'Kaya',shipmentAddress:{fullName:'Zeynep Kaya',fullAddress:'Atatürk Cd. No:5 Daire 3',city:'Ankara',district:'Çankaya'},totalPrice:1499.9,cargoProviderName:'Trendyol Express',cargoTrackingNumber:'7330001',lines:[{id:55501,productName:'Ranforce Nevresim',barcode:process.env.BC||'',quantity:1,price:1499.9,productColor:'Mavi',productSize:'Çift'}]}]})}
+   if(st==='Shipped,Delivered'&&fs.existsSync(F('ty_ship')))return J({totalPages:1,content:[{id:777001,cargoTrackingNumber:'7330001',cargoProviderName:'Trendyol Express'}]});
+   return J({totalPages:1,content:[]})}
+ if(u.pathname.includes('/shipment-packages/'))return J({});
+ if(u.pathname==='/voicesms/send'){r.setHeader('content-type','text/plain');return r.end('00 998877')}
+ if(/\/messages$/.test(u.pathname))return J({messages:[{id:'wamid.1'}]});
+ if(u.pathname==='/sms/rest/v2/send')return J({code:'00',jobid:'J1'});
+ J({})})}).listen(P);

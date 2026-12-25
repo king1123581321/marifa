@@ -1,0 +1,31 @@
+# Uçtan uca testler (Playwright)
+
+Gerçek MARİFA sunucusunu geçici bir veri klasörüyle başlatır. Dış servisler (iyzico, Trendyol, Netgsm, WhatsApp) `sahte-servisler.js` ile taklit edilir; gerçek hesaplara hiçbir istek gitmez.
+
+```bash
+pip install playwright            # bir kez
+npm i --no-save axe-core          # erişilebilirlik senaryosu için (isteğe bağlı)
+AXE_JS=node_modules/axe-core/axe.min.js testler/e2e/calistir.sh      # hepsi
+testler/e2e/calistir.sh pos_klavye                                    # tek senaryo
+```
+Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portları boş olmalı.
+
+| Senaryo | Ne denetlenir |
+|---|---|
+| `pos_klavye` | Sanal Türkçe klavye, metre numara kutusu (cm), para üstü, okuyucunun başka kutudan yakalanması |
+| `siparis_masasi` | Trendyol siparişi → uyarı kartı → toplu paketleme → toplu kargo |
+| `musteri_sayfalari` | QR kayıt formu denetimi, uzaktan imza (yeniden çizim, boyut), imza bağlantısı iptali |
+| `kumas_studyosu` | 4 adımlı akış, önce/sonra kaydırıcısı, geri al |
+| `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
+
+## Nasıl çalışır
+- `calistir.sh` arayüzü derler, `web/` klasörünün **kopyasına** test kancası (`window.__x`) ekler ve CSP hash'ini kopya için yeniden hesaplar (`kanca.py`). Depodaki derleme çıktısı değişmez.
+- Her senaryo boş veriyle başlar (ilk kurulum + gerekirse örnek veri).
+- Günlükler: senaryo sonunda yazılan geçici klasör (`sunucu.log`, `sahte.log`).
+
+## Yeni senaryo eklemek
+`senaryolar/ad.py` dosyası açın, `from ortak import *` yazın; `kurulum(pg)`, `api(pg, yol, gövde)` ve `bekle(koşul, mesaj)` yardımcılarını kullanın, sonunda `calistir(senaryo)` çağırın.
+
+## Henüz yapılmadı (öneri)
+- GitHub Actions'ta ayrı bir iş olarak çalıştırma (Linux + Chrome hazır; ~4 dakika).
+- Rol senaryoları: personel (maliyet görünmez, kredi limiti PIN onayı) ve terzi (telefon görünmez) hesaplarıyla giriş.
