@@ -5873,6 +5873,172 @@ if(typeof supView==='function'){const svTOP=supView;supView=function(){const h=s
 A.tcEskiAktar=async()=>{const xs=supAgg().filter(x=>x.name!=='Belirtilmemiş'&&!CARI.firmaBul(vals('firms'),x.name,''));if(!xs.length)return toast('Aktarılacak toptancı yok.');if(!(await ask(xs.length+' toptancı için firma kartı açılsın mı? (Eski fatura ve çek kayıtları yerinde kalır.)','Aktar')))return;
   for(const x of xs)await put('firms',rid(),{name:x.name,rol:'tedarikci',vadeGun:30,grup:'yok',aktif:true,at:nowISO(),kaynak:'eski-toptanci',aliases:[x.name]});audit('Eski toptancılar firma kartına aktarıldı',xs.length+' firma');toast(xs.length+' firma kartı açıldı')};
 
+'use strict';
+/* MARİFA yerel akıllı arama motoru (bağımlılıksız). Aynı dosya hem sunucuda (server/ai_satis.js) hem tarayıcıda
+   (derle.py ile pakete girer, ARA_MOTOR olarak) çalışır. Meilisearch kurulu değilse ya da erişilemezse bu motor kullanılır.
+   Özellikler: Türkçe karakter duyarsız eşleşme (ı/i/İ, ş/s, ğ/g, ü/u, ö/o, ç/c), önek, yazım hatası (Levenshtein),
+   eş anlamlı sözlük (pike ↔ yatak örtüsü …), barkod/numara birebir, "Bunu mu demek istediniz?" önerisi, artımlı ekle/sil.
+   Belgede maliyet/kâr alanı TUTULMAZ (indeks rol fark etmeksizin güvenli). */
+var ARA_MOTOR = (function () {
+  var HARF = { 'ı': 'i', 'İ': 'i', 'i̇': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c', 'â': 'a', 'î': 'i', 'û': 'u' };
+  function norm(s) {
+    return String(s == null ? '' : s).toLocaleLowerCase('tr-TR').replace(/[ıİşğüöçâîû]|i̇/g, function (c) { return HARF[c] || c; })
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  var kelime = function (s) { return norm(s).split(' ').filter(Boolean); };
+  function lev(a, b, sinir) {
+    if (a === b) return 0; var la = a.length, lb = b.length; if (Math.abs(la - lb) > sinir) return sinir + 1;
+    var on = new Array(lb + 1); for (var j = 0; j <= lb; j++) on[j] = j;
+    for (var i = 1; i <= la; i++) { var sat = [i], enk = i; for (var k = 1; k <= lb; k++) { var v = Math.min(on[k] + 1, sat[k - 1] + 1, on[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); sat[k] = v; if (v < enk) enk = v; } if (enk > sinir) return sinir + 1; on = sat; }
+    return on[lb];
+  }
+  var tolerans = function (w) { return w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0; };
+  // Varsayılan eş anlamlılar (mağaza sahibi Ayarlar'dan ekler). Her grup aynı anlama gelen ifadeler.
+  var VARSAYILAN = [
+    ['pike', 'yatak ortusu', 'pike takimi'], ['bebe body', 'zibin', 'body', 'badi'], ['nevresim', 'carsaf takimi', 'nevresim takimi'],
+    ['tencere', 'celik tencere', 'tencere seti'], ['havlu', 'bornoz', 'banyo havlusu'], ['battaniye', 'polar'], ['yorgan', 'uyku seti'],
+    ['tul', 'tul perde'], ['fon', 'fon perde', 'perdelik'], ['catal', 'kasik', 'catal bicak', 'catal kasik'], ['tabak', 'yemek takimi'],
+    ['bardak', 'su bardagi'], ['kirlent', 'yastik kilifi'], ['alez', 'sivi gecirmez'], ['tulum', 'bebek tulum'], ['patik', 'bebek corabi']
+  ];
+  function Motor(es) {
+    this.belge = new Map(); this.kelimeler = new Map(); // kelime -> Set(id)
+    this.esAnlam(es);
+  }
+  Motor.prototype.esAnlam = function (gruplar) {
+    var m = new Map(); (VARSAYILAN.concat(gruplar || [])).forEach(function (g) { var ns = (g || []).map(norm).filter(Boolean); ns.forEach(function (n) { var s = m.get(n) || new Set(); ns.forEach(function (x) { if (x !== n) s.add(x); }); m.set(n, s); }); });
+    this.es = m;
+  };
+  /** b: {id, tur:'urun'|'musteri'|'siparis', baslik, alt?, metin?, kod?:string[] (barkod/numara), veri?:object} */
+  Motor.prototype.ekle = function (b) {
+    if (!b || !b.id) return; this.sil(b.id);
+    var ks = new Set(kelime([b.baslik, b.alt, b.metin].join(' '))); var kod = (b.kod || []).map(function (k) { return String(k || '').replace(/\s/g, '').toUpperCase(); }).filter(Boolean);
+    var k2 = { id: b.id, tur: b.tur, baslik: b.baslik || '', alt: b.alt || '', veri: b.veri || {}, k: ks, kod: kod, ham: norm([b.baslik, b.alt, b.metin].join(' ')) };
+    this.belge.set(b.id, k2); var self = this; ks.forEach(function (w) { var s = self.kelimeler.get(w) || new Set(); s.add(b.id); self.kelimeler.set(w, s); });
+  };
+  Motor.prototype.sil = function (id) { var b = this.belge.get(id); if (!b) return; var self = this; b.k.forEach(function (w) { var s = self.kelimeler.get(w); if (s) { s.delete(id); if (!s.size) self.kelimeler.delete(w); } }); this.belge.delete(id); };
+  Motor.prototype.boyut = function () { return this.belge.size; };
+  // Sorgudaki her terim için alternatif ifadeler (eş anlamlı çok kelimeli ifadeler dahil)
+  Motor.prototype._alternatif = function (q) {
+    var ws = kelime(q), es = this.es, out = [];
+    for (var i = 0; i < ws.length; i++) {
+      var bulundu = false;
+      for (var n = Math.min(3, ws.length - i); n >= 2; n--) { var ifade = ws.slice(i, i + n).join(' '); if (es.has(ifade)) { out.push({ terim: ifade, alt: [ifade].concat(Array.from(es.get(ifade))) }); i += n - 1; bulundu = true; break; } }
+      if (!bulundu) out.push({ terim: ws[i], alt: [ws[i]].concat(es.has(ws[i]) ? Array.from(es.get(ws[i])) : []) });
+    }
+    return out;
+  };
+  function ifadePuan(b, ifade) {
+    var ws = ifade.split(' ');
+    if (ws.length > 1) return (' ' + b.ham + ' ').indexOf(' ' + ifade + ' ') >= 0 ? 3 : (b.ham.indexOf(ifade) >= 0 ? 2 : 0);
+    var w = ws[0], en = 0; if (b.k.has(w)) return 3;
+    b.k.forEach(function (x) { if (en >= 2) return; if (w.length >= 2 && x.indexOf(w) === 0) en = Math.max(en, 2); else { var t = tolerans(w); if (t && lev(w, x, t) <= t) en = Math.max(en, 1); } });
+    return en;
+  }
+  /** Arama. secenek: {turler?:string[], limit?:number}. Döndürür: {sonuc:[{id,tur,baslik,alt,veri,puan}], oneri?:string} */
+  Motor.prototype.ara = function (q, secenek) {
+    secenek = secenek || {}; var lim = secenek.limit || 20, turler = secenek.turler, ham = String(q || '').trim(); if (!ham) return { sonuc: [] };
+    var kod = ham.replace(/\s/g, '').toUpperCase(), sonuc = [], self = this, al = this._alternatif(ham);
+    this.belge.forEach(function (b) {
+      if (turler && turler.indexOf(b.tur) < 0) return;
+      if (kod.length >= 4 && b.kod.some(function (k) { return k === kod; })) { sonuc.push({ b: b, p: 100 }); return; }
+      var top = 0, eksik = 0;
+      for (var i = 0; i < al.length; i++) { var en = 0; for (var j = 0; j < al[i].alt.length; j++) { var p = ifadePuan(b, al[i].alt[j]); if (j > 0 && p) p = Math.max(1, p - 0.5); if (p > en) en = p; if (en >= 3) break; } if (!en) eksik++; top += en; }
+      if (kod.length >= 4 && /\d/.test(kod) && b.kod.some(function (k) { return k.indexOf(kod) >= 0; })) { sonuc.push({ b: b, p: top + 4 }); return; }
+      if (eksik === 0 || (al.length >= 3 && eksik === 1 && top >= 4)) sonuc.push({ b: b, p: top - eksik * 2 + (norm(b.baslik).indexOf(norm(ham)) === 0 ? 1 : 0) });
+    });
+    sonuc.sort(function (x, y) { return y.p - x.p || x.b.baslik.length - y.b.baslik.length || (x.b.baslik < y.b.baslik ? -1 : 1); });
+    var out = { sonuc: sonuc.slice(0, lim).map(function (s) { return { id: s.b.id, tur: s.b.tur, baslik: s.b.baslik, alt: s.b.alt, veri: s.b.veri, puan: Math.round(s.p * 10) / 10 }; }) };
+    var on = this.oneri(ham); if (on && on !== norm(ham)) out.oneri = on;
+    return out;
+  };
+  /** Yazım hatalı terimleri sözlükteki en yakın kelimeyle değiştirir (en az bir değişiklik varsa öneri döner) */
+  Motor.prototype.oneri = function (q) {
+    var ws = kelime(q), self = this, degisti = false;
+    var yeni = ws.map(function (w) { if (self.kelimeler.has(w) || self.es.has(w) || /\d/.test(w) || w.length < 4) return w; var en = null, ed = 3;
+      self.kelimeler.forEach(function (s, x) { var t = tolerans(w); if (!t) return; var d = lev(w, x, t); if (d <= t && (d < ed || (d === ed && s.size > (self.kelimeler.get(en) || { size: 0 }).size))) { ed = d; en = x; } });
+      if (en && en !== w) { degisti = true; return en; } return w; });
+    return degisti ? yeni.join(' ') : null;
+  };
+  return { norm: norm, lev: lev, Motor: Motor, VARSAYILAN: VARSAYILAN };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = ARA_MOTOR;
+
+/* ================= Modül 47 — Yapay zekâ satış deneyimi · Paket 1: Akıllı arama =================
+   Motor: server/arama.js (ARA_MOTOR; aynı dosya sunucuda ve burada). Sunucuda Meilisearch tanımlıysa sorgu oraya gider ("Akıllı arama"),
+   değilse ya da erişilemezse tarayıcıdaki yerel motor çalışır ("Yerel arama"). Önek: ARA*. Terzi ve müşteri ekranı arama yapmaz.
+   İndekste maliyet/kâr yoktur; müşteri adresi indekslenmez. */
+if(typeof FEAT!=='undefined'){const g=FEAT.find(([n])=>/Yapay/.test(n)),it=['ai_arama','Akıllı arama (yazım hatası ve eş anlamlı)','c:.araRoz'];if(g){g[1].push(it);FEATS.push({k:it[0],n:it[1],g:g[0],...featSpec(it[2])})}}
+const ARA_ACIK=()=>(typeof ffOn!=='function'||ffOn('ai_arama'))&&!(typeof ROLE!=='undefined'&&(ROLE==='tailor'||ROLE==='ekran'));
+const ARA_CSS=`.araRoz{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin:6px 2px 0}.araRoz i{width:8px;height:8px;border-radius:50%;background:var(--green)}.araRoz.yerel i{background:var(--sub)}
+.araOn{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;margin:6px 2px}.araOn button{border:0;background:none;color:var(--blue);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:32px}`;
+(()=>{const s=document.createElement('style');s.textContent=ARA_CSS;document.head.appendChild(s)})();
+
+/* ---------- Yerel motor (tarayıcı) ---------- */
+let ARA_M=null,ARA_T=0,ARA_KIRLI=true;
+const araPvar=p=>[p.color,p.size,p.vno?'Var. '+p.vno:''].filter(Boolean).join(' · ');
+function araKur(){if(ARA_M&&!ARA_KIRLI&&Date.now()-ARA_T<4000)return ARA_M;const es=(SET().esAnlam||[]).filter(g=>Array.isArray(g)&&g.length>1);ARA_M=new ARA_MOTOR.Motor(es);
+  for(const [id,p] of Object.entries(S.products||{}))ARA_M.ekle({id:'u:'+id,tur:'urun',baslik:p.name||'',alt:araPvar(p),metin:p.cat||'',kod:[p.bc,p.vno],veri:{pid:id}});
+  for(const [id,c] of Object.entries(S.customers||{}))if(!c.anon){const t=String(c.phone||'').replace(/\D/g,'');ARA_M.ekle({id:'m:'+id,tur:'musteri',baslik:c.name||'',kod:t?[t,t.slice(-10)]:[],veri:{cid:id}})}
+  for(const [id,o] of Object.entries(S.orders||{})){const cu=(S.customers[o.cid]||{}).name||'';ARA_M.ekle({id:'s:'+id,tur:'siparis',baslik:id,alt:[cu,o.date].filter(Boolean).join(' · '),metin:cu,kod:[id],veri:{oid:id}})}
+  ARA_T=Date.now();ARA_KIRLI=false;return ARA_M}
+const putARA=put;put=async function(c,id,o){const r=await putARA(c,id,o);if(['products','customers','orders','settings'].includes(c))ARA_KIRLI=true;return r};
+
+/* ---------- Sunucu durumu ve Meilisearch sorgusu ---------- */
+let ARA_D=null,ARA_DT=0;
+async function araDurum(zorla){if(!window.MARIFA_LOCAL)return null;if(!zorla&&ARA_D&&Date.now()-ARA_DT<60e3)return ARA_D;ARA_DT=Date.now();try{ARA_D=await window.MARIFA_LOCAL.call('/api/arama/durum')}catch(e){ARA_D=null}return ARA_D}
+let ARA_SON={k:'',r:null},ARA_BEK='';
+/** Eşzamanlı arama: Meilisearch açıksa önbellekteki sunucu sonucunu (yoksa yerel sonucu) döndürür ve arka planda sunucuyu sorgular */
+function araYap(q,turler,limit){const k=JSON.stringify([q,turler||null,limit||20]);
+  if(ARA_D&&ARA_D.motor==='akilli'){if(ARA_SON.k===k&&ARA_SON.r)return ARA_SON.r;
+    if(ARA_BEK!==k){ARA_BEK=k;window.MARIFA_LOCAL.call('/api/arama/sorgu',{q,turler,limit}).then(r=>{ARA_SON={k,r};ARA_BEK='';if(r.motor!=='akilli'){ARA_D={...ARA_D,motor:'yerel'}}schedule()}).catch(()=>{ARA_BEK='';ARA_D={...ARA_D,motor:'yerel'};schedule()})}}
+  return {motor:'yerel',...araKur().ara(q,{turler,limit})}}
+const araRozet=m=>`<span class="araRoz ${m==='akilli'?'':'yerel'}" role="status"><i aria-hidden="true"></i>${m==='akilli'?'Akıllı arama':'Yerel arama'}</span>`;
+const araOneriHTML=(o,a)=>o?`<div class="araOn">Bunu mu demek istediniz: <button type="button" data-a="${a}" data-v="${esc(o)}">${esc(o)}</button></div>`:'';
+setTimeout(()=>araDurum(),2500);
+
+/* ---------- Satış ekranı arama sonuçları ---------- */
+const satisARA=V.satis;V.satis=()=>{let h=satisARA();const q=(UI.sq||'').trim();if(!q||!ARA_ACIK())return h;
+  const r=araYap(q,['urun'],12),c=calc(),ps=r.sonuc.map(s=>S.products[(s.veri&&s.veri.pid)||s.id.slice(2)]).filter(Boolean);
+  const satir=p=>{const s=c.st[p.id]??0;return `<button class="row" data-a="add" data-id="${esc(p.id)}"><div class="m"><div class="t">${esc(p.name)}</div><div class="d">${esc(pvar(p))} · ${esc(p.bc||'')}</div></div>${B(fq(s,U(p)),s<=0?'b-bad':s<=(p.min||0)?'b-warn':'')}<div class="k num">${TL(p.priceK)}${U(p)==='m'?'/m':''}</div></button>`};
+  const liste=`<div class="list">${ps.map(satir).join('')||'<p class="empty">Eşleşen ürün yok.</p>'}</div>${araRozet(r.motor)}${araOneriHTML(r.oneri,'araOneri')}`;
+  // Arama kutusundan sonraki ilk liste (iç içe div'leri sayarak) yerinde değiştirilir
+  const a=h.indexOf('id="sq"'),i=a<0?-1:h.indexOf('<div class="list">',a);if(i<0)return h;let d=0,j=i;const re=/<\/?div\b/g;re.lastIndex=i;let m;
+  while((m=re.exec(h))){d+=m[0]==='<div'?1:-1;if(!d){j=h.indexOf('>',m.index)+1;break}}return h.slice(0,i)+liste+h.slice(j)};
+A.araOneri=b=>{UI.sq=b.dataset.v;const i=$('#sq');if(i)i.value=b.dataset.v;schedule()};
+
+/* ---------- Ctrl+K / Cmd+K paleti ---------- */
+const kpARA=kpAra;kpAra=function(q){const out=kpARA(q);try{if(!ARA_ACIK()||!String(q||'').trim())return out;const r=araYap(String(q).trim(),['urun','musteri','siparis'],14),ek=[];
+  if(r.oneri)ek.push({t:'Bunu mu demek istediniz: '+r.oneri,d:'Aramayı düzelt',ik:'💡',f:()=>{setTimeout(()=>{kpAc&&kpAc();const i=$('#kpQ');if(i){i.value=r.oneri;i.dispatchEvent(new Event('input',{bubbles:true}))}},50)}});
+  for(const s of r.sonuc){if(s.tur==='urun'){const p=S.products[s.veri.pid];if(p)ek.push({t:p.name,d:[pvar(p),p.bc,TL(p.priceK)].filter(Boolean).join(' · '),ik:'📦',f:()=>{location.hash='#urunler';setTimeout(()=>prodSheet(p.id),120)}})}
+    else if(s.tur==='musteri'){const c=S.customers[s.veri.cid];if(c)ek.push({t:c.name,d:'Müşteri'+(c.phone?' · '+c.phone:''),ik:'👤',f:()=>{location.hash='#musteriler';setTimeout(()=>A.openCust({dataset:{id:c.id}}),120)}})}
+    else if(s.tur==='siparis'){const o=S.orders[s.veri.oid];if(o)ek.push({t:o.id,d:'Satış · '+(S.customers[o.cid]?.name||'')+' · '+TL(o.totalK),ik:'🧾',f:()=>{location.hash='#satis';setTimeout(()=>orderSheet(o.id),120)}})}}
+  // Akıllı sonuçlar önce; paletin kendi ürün/müşteri/satış satırlarından tekrar edenler çıkarılır
+  const anah=new Set(ek.map(x=>x.ik+x.t));const kalan=out.filter(x=>!(['📦','👤','🧾'].includes(x.ik))||!anah.has(x.ik+x.t));
+  const ekran=kalan.filter(x=>!['📦','👤','🧾'].includes(x.ik));return [...ekran.slice(0,6),...ek,...kalan.filter(x=>['📦','👤','🧾'].includes(x.ik))].slice(0,24)}catch(e){return out}};
+// Palet altına kaynak rozeti
+new MutationObserver(()=>{const l=$('#kpL');if(!l||!ARA_ACIK())return;const d=$('#kpDlg');if(d&&!d.querySelector('.araRoz')){l.insertAdjacentHTML('afterend',araRozet(ARA_D&&ARA_D.motor==='akilli'?'akilli':'yerel'))}}).observe(document.body,{childList:true});
+
+/* ---------- Ayarlar: Akıllı arama (durum, eş anlamlılar, Meilisearch) ---------- */
+let ARA_AY=null;
+async function araAyarYukle(){await araDurum(true);if(typeof ROLE!=='undefined'&&ROLE==='owner'&&window.MARIFA_LOCAL){try{ARA_AY=await window.MARIFA_LOCAL.call('/api/ai-satis/ayar')}catch(e){ARA_AY=null}}schedule()}
+function araKart(){if(!ADMIN)return '';const d=ARA_D,es=(SET().esAnlam||[]);
+  return `<div class="card" style="margin-top:16px" id="araKart"><h2>Akıllı arama</h2><p class="muted">Satış ekranında ve Ctrl+K aramasında yazım hatalarını ve eş anlamlıları tanır (ör. “nevresm” → nevresim, “pike” → yatak örtüsü). Türkçe harfler fark etmez.</p>
+   <div class="row"><div class="m"><div class="t">Durum</div><div class="d">${window.MARIFA_LOCAL?(d?(d.motor==='akilli'?'Meilisearch bağlı · ':'Yerel motor · ')+d.belge+' kayıt indekslendi'+(d.meili&&d.meili.hata?' · Meilisearch hatası: '+esc(d.meili.hata):''):'Okunuyor…'):'Bu sürümde tarayıcıdaki yerel motor çalışır'}</div></div>${window.MARIFA_LOCAL?'<button type="button" class="btn s" data-a="araIndeks">Yeniden indeksle</button>':''}</div>
+   <div class="row" style="flex-wrap:wrap"><div class="m" style="flex:1 1 220px"><div class="t">Eş anlamlılar</div><div class="d">${es.length?es.slice(0,4).map(g=>esc(g.join(' = '))).join(' · ')+(es.length>4?' …':''):'Hazır sözlük kullanılıyor (pike, zıbın, nevresim, tencere, havlu …)'}</div></div><button type="button" class="btn s" data-a="araEs">Düzenle</button></div>
+   ${typeof ROLE!=='undefined'&&ROLE==='owner'&&window.MARIFA_LOCAL?`<div class="row" style="flex-wrap:wrap"><div class="m" style="flex:1 1 220px"><div class="t">Meilisearch (isteğe bağlı)</div><div class="d">${ARA_AY&&ARA_AY.meiliUrl?esc(ARA_AY.meiliUrl)+(ARA_AY.meiliKey?' · anahtar '+esc(ARA_AY.meiliKey):''):'Tanımlı değil · yerel motor yeterlidir; çok büyük kataloglar için önerilir'}</div></div><button type="button" class="btn s" data-a="araMeili">Ayarla</button></div>`:''}</div>`}
+const ayarARA=V.ayarlar;V.ayarlar=()=>{const h=ayarARA();if(!ADMIN)return h;if(!ARA_D&&window.MARIFA_LOCAL&&Date.now()-ARA_DT>60e3)araAyarYukle();return h+araKart()};
+A.araIndeks=async b=>{b.disabled=true;try{const r=await window.MARIFA_LOCAL.call('/api/arama/yeniden-indeksle',{});toast(r.belge+' kayıt indekslendi'+(r.meili&&r.meili.ok?' · Meilisearch güncellendi':''));await araDurum(true)}catch(e){toast(e.message,1)}b.disabled=false;schedule()};
+A.araEs=()=>{if(!ADMIN)return;const es=(SET().esAnlam||[]);
+  sheet('Eş anlamlılar',`<p class="muted" style="margin-top:0">Her satıra aynı anlama gelen kelimeleri “=” ile yazın. Hazır sözlük her zaman geçerlidir; buradakiler ona eklenir.</p>
+   <label class="field"><span>Eş anlamlılar</span><textarea name="es" rows="10" placeholder="pike = yatak örtüsü&#10;bebe body = zıbın&#10;nevresim = çarşaf takımı">${esc(es.map(g=>g.join(' = ')).join('\n'))}</textarea></label>
+   <details><summary class="muted">Hazır sözlük</summary><p class="muted" style="font-size:13px">${esc(ARA_MOTOR.VARSAYILAN.map(g=>g.join(' = ')).join(' · '))}</p></details>`,'Kaydet',async f=>{
+    const g=String(f.es||'').split('\n').map(l=>l.split('=').map(x=>x.trim()).filter(Boolean)).filter(x=>x.length>1).slice(0,300).map(x=>x.slice(0,12).map(w=>w.slice(0,60)));
+    await put('settings','main',{...clone(SET()),esAnlam:g});audit('Arama eş anlamlıları güncellendi',g.length+' grup');ARA_KIRLI=true;toast(g.length+' eş anlamlı grubu kaydedildi');return true})};
+A.araMeili=()=>{const a=ARA_AY||{};sheet('Meilisearch',`<p class="muted" style="margin-top:0">Mağaza bilgisayarında ya da bulut sunucusunda çalışan bir Meilisearch adresi girin. Anahtar yalnızca bu MARİFA sunucusunda saklanır; burada maskeli görünür. Erişilemezse arama kendiliğinden yerel motora geçer.</p>
+   <label class="field"><span>Adres</span><input name="url" value="${esc(a.meiliUrl||'')}" placeholder="http://127.0.0.1:7700" autocomplete="off"></label>
+   <label class="field"><span>API anahtarı (isteğe bağlı)</span><input name="key" type="password" autocomplete="new-password" placeholder="${a.meiliKey?esc(a.meiliKey)+' (değiştirmek için yazın)':''}"></label>${a.meiliKey?'<label class="chk"><input type="checkbox" name="sil"> Kayıtlı anahtarı sil</label>':''}`,'Kaydet',async f=>{
+    try{const r=await window.MARIFA_LOCAL.call('/api/ai-satis/ayar',{meiliUrl:f.url,...(f.key?{meiliKey:f.key}:{}),...(f.sil?{meiliKeySil:true}:{})});toast(r.meili?(r.meili.ok?'Meilisearch bağlandı · '+r.meili.belge+' kayıt':'Meilisearch’e ulaşılamadı; yerel arama devrede'):'Kaydedildi',r.meili&&!r.meili.ok?1:0);await araAyarYukle();return true}catch(e){toast(e.message,1);return false}})};
+
 
 
 /* ================= ÇOK KULLANICILI KATMAN ================= */

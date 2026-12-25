@@ -24,3 +24,15 @@ https.createServer({key:fs.readFileSync(F('sertifika.key')),cert:fs.readFileSync
  if(/\/messages$/.test(u.pathname))return J({messages:[{id:'wamid.1'}]});
  if(u.pathname==='/sms/rest/v2/send')return J({code:'00',jobid:'J1'});
  J({})})}).listen(P);
+// Sahte Meilisearch (düz HTTP, E2E_MEILI_PORT, varsayılan 9445): indeks, ayar, belge ekle/sil, basit arama. Anahtar 'test-meili' beklenir.
+const http=require('http');const MD=new Map();let MS={};
+http.createServer((q,r)=>{let b='';q.on('data',c=>b+=c);q.on('end',()=>{const J=(o,c)=>{r.writeHead(c||200,{'content-type':'application/json'});r.end(JSON.stringify(o))};
+  if((q.headers.authorization||'')!=='Bearer test-meili')return J({message:'yetkisiz'},401);const u=new URL(q.url,'http://x');
+  if(u.pathname==='/indexes'&&q.method==='POST')return J({taskUid:1},202);
+  if(u.pathname==='/indexes/marifa/settings'){MS=JSON.parse(b||'{}');return J({taskUid:2},202)}
+  if(u.pathname==='/indexes/marifa/documents'&&q.method==='DELETE'){MD.clear();return J({taskUid:3},202)}
+  if(u.pathname==='/indexes/marifa/documents'&&q.method==='POST'){for(const d of JSON.parse(b))MD.set(d.id,d);return J({taskUid:4},202)}
+  if(u.pathname==='/indexes/marifa/documents/delete-batch'){for(const id of JSON.parse(b))MD.delete(id);return J({taskUid:5},202)}
+  if(u.pathname==='/indexes/marifa/search'){const x=JSON.parse(b),n=s=>String(s||'').toLocaleLowerCase('tr');const es=(MS.synonyms||{})[n(x.q)]||[];const qs=[n(x.q),...es];
+    const hits=[...MD.values()].filter(d=>qs.some(w=>n(d.baslik+' '+d.alt+' '+(d.ara||'')+' '+(d.kod||[]).join(' ')).includes(w))).slice(0,x.limit||20);fs.appendFileSync(F('sahte.log'),JSON.stringify({meili:x.q,n:hits.length})+'\n');return J({hits})}
+  J({},404)})}).listen(+(process.env.E2E_MEILI_PORT||9445));

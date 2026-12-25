@@ -36,7 +36,9 @@ function compact() {
   const o = { ver: VER, at: now(), docs: Object.fromEntries(DOCS), tomb: Object.fromEntries(TOMB) };
   writeAtomic(SNAP, JSON.stringify(o)); fs.writeFileSync(JRN, ''); sinceCompact = 0;
 }
+const YAZ_DINLE = []; // eklentilerin yazım dinleyicileri (ör. arama indeksi); hata yazımı engellemez
 function persist(ops) {
+  for (const f of YAZ_DINLE) { try { f(ops); } catch (e) {} }
   const fd = fs.openSync(JRN, 'a'); fs.writeSync(fd, JSON.stringify({ at: now(), ops }) + '\n'); fs.fsyncSync(fd); fs.closeSync(fd);
   if (++sinceCompact >= 500) compact();
 }
@@ -221,6 +223,7 @@ async function api(req, res, u) {
     if (p.startsWith('/api/sms/') && smsApi) return smsApi(req, res, u, se);
     if (p.startsWith('/api/site/') && onlineApi) return onlineApi.site(req, res, u);
     if (p.startsWith('/api/okut/') && okutApi) return okutApi(req, res, u, se);
+    if ((p.startsWith('/api/arama/') || p.startsWith('/api/ai-satis/') || p.startsWith('/api/ses/')) && aiSatisApi) return aiSatisApi(req, res, u, se);
     if (p.startsWith('/api/online/') && onlineApi) return onlineApi.personel(req, res, u, se);
     if (p.startsWith('/api/basvuru/') && basvuruApi) return basvuruApi(req, res, u, se);
     if ((p === '/api/kur' || p.startsWith('/api/trendyol/')) && araclarApi) return araclarApi(req, res, u, se);
@@ -316,6 +319,7 @@ async function api(req, res, u) {
   } catch (e) { log('API hatası', p, e && e.message); return send(res, 500, { error: 'internal' }); }
 }
 const PEND = new Map();
+let aiSatisApi = null;
 let yedekApi = null, araclarApi = null, basvuruApi = null, smsApi = null, smsGonder = null, smsCfg = null, tyApi = null, onlineApi = null, okutApi = null;
 const safeEq = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 let afterLocal = () => {}, syncState = () => ({ mode: CFG.mode }), repl = (req, res) => send(res, 404, { error: 'not-found' }), relayAI = async () => [503, { error: 'Yapay zekâ yok' }];
@@ -365,6 +369,7 @@ log('Bu bilgisayarda:  http://localhost:' + CFG.httpPort);
 if (SECURE) ips.forEach(ip => log('Telefon/tablet:   https://' + ip + ':' + CFG.httpsPort));
 else log('Ağdan erişim kapalı (sertifika yok). Telefonlar için kur.bat ile sertifika oluşturun.');
 require('./sms.js')({ DATA, DOCS, send, body, ctx, serverAudit, expose: (f, c) => { smsGonder = f; smsCfg = c; }, hook: h => { smsApi = h; } });
+require('./ai_satis.js')({ DOCS, DATA, CFG, send, body, ctx, serverAudit, log, dinle: f => YAZ_DINLE.push(f), hook: h => { aiSatisApi = h; } });
 require('./okut.js')({ DOCS, CFG, send, body, ctx, serverAudit, secure: () => !!SECURE, hook: h => { okutApi = h; } });
 require('./basvuru.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, secure: () => !!SECURE, hook: h => { basvuruApi = h; } });
 const kilit = require('./kilit.js')({ DOCS, CFG, serverWrite, log }); // çoklu sunucu koruması
