@@ -1,6 +1,6 @@
 # Uçtan uca testler (Playwright)
 
-Gerçek MARİFA sunucusunu geçici bir veri klasörüyle başlatır. Dış servisler (iyzico, Trendyol, Netgsm, WhatsApp, Meilisearch) `sahte-servisler.js` ile taklit edilir; gerçek hesaplara hiçbir istek gitmez.
+Gerçek MARİFA sunucusunu geçici bir veri klasörüyle başlatır. Dış servisler (iyzico, Trendyol, Netgsm, WhatsApp, Meilisearch, whisper.cpp) `sahte-servisler.js` ile taklit edilir; gerçek hesaplara hiçbir istek gitmez.
 
 ```bash
 pip install playwright            # bir kez
@@ -19,6 +19,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `toptan_cari` | Özdilek Damgacı: 100.000 ₺ alış → 35.000 ₺ toptan satış → rol her_ikisi → mahsup → 65.000 ₺ net borç → EFT/nakit/çek ödemeleri, mükerrer fatura, stok ve kasa |
 | `toptan_iptal` | Grup fiyatı, kısmi sevk rezervi, satış iptali, çek cirosu ve iptali, alış faturası iptali, nakit tahsilat iptali |
 | `akilli_arama` | Kasada eş anlamlı/yazım hatası, öneri, Ctrl+K, eş anlamlı ekleme, sahte Meilisearch ile "Akıllı arama", düşünce yerel motora geçiş |
+| `sesli_komut` | Mikrofon → sahte whisper.cpp → onay çubuğu → sepet (adet ve cm), arama niyeti, iptal, not alanına dikte |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

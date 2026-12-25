@@ -1,9 +1,10 @@
 'use strict';
 // Yapay zekâ destekli satış deneyimi — sunucu eklentisi (bağımlılıksız).
-// Paket 1: Akıllı arama. Meilisearch tanımlı ve erişilebilirse onu, değilse yerel motoru (arama.js) kullanır; hiçbir durumda çökmez.
+// Paket 1: Akıllı arama. Paket 2: Ses → yazı (whisper.cpp sunucusu ya da ikilisi; ses diske kalıcı yazılmaz).
+// Paket 1: Meilisearch tanımlı ve erişilebilirse onu, değilse yerel motoru (arama.js) kullanır; hiçbir durumda çökmez.
 // Ayarlar ve sırlar: veri/ai_satis.json (mode 600). Anahtarlar arayüze maskeli döner, depoya yazılmaz.
 // Rol: sahip/yönetici/personel arar; terzi ve müşteri ekranı arayamaz. İndekste maliyet/kâr alanı YOKTUR.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { execFile } = require('child_process');
 const ARA = require('./arama.js');
 
 module.exports = function (X) {
@@ -82,6 +83,22 @@ module.exports = function (X) {
     return { motor: 'yerel', ...M.ara(q, { turler, limit }) };
   }
 
+  /* Ses → yazı. Kayıt yalnızca bellekte ya da geçici klasörde (600) durur ve işlem biter bitmez silinir. */
+  const kos = (bin, args, ms) => new Promise((ok, no) => execFile(bin, args, { timeout: ms, maxBuffer: 2e6, windowsHide: true }, (e, out, err) => e ? no(new Error(e.killed ? 'zaman aşımı' : String(err || e.message).split('\n').filter(Boolean).slice(-1)[0] || 'hata')) : ok(String(out))));
+  async function yaziyaCevir(buf, mime) {
+    if (C.whisperUrl) {
+      const fd = new FormData(); fd.append('file', new Blob([buf], { type: mime }), 'kayit.' + (/wav/.test(mime) ? 'wav' : /ogg/.test(mime) ? 'ogg' : 'webm')); fd.append('language', 'tr'); fd.append('response_format', 'json'); fd.append('temperature', '0');
+      const r = await fetch(C.whisperUrl + '/inference', { method: 'POST', body: fd, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('whisper sunucusu HTTP ' + r.status);
+      const j = await r.json().catch(() => ({})); return String(j.text || '').replace(/\s+/g, ' ').trim();
+    }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marifa-ses-')), id = crypto.randomBytes(6).toString('hex'), giris = path.join(dir, id + (/wav/.test(mime) ? '.wav' : '.webm')), wav = path.join(dir, id + '-16k.wav');
+    try {
+      fs.writeFileSync(giris, buf, { mode: 0o600 });
+      let kaynak = giris; if (!/wav/.test(mime)) { await kos(C.ffmpeg || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', giris, '-ar', '16000', '-ac', '1', wav], 30000); kaynak = wav; }
+      const out = await kos(C.whisperBin, ['-m', C.whisperModel, '-l', 'tr', '-nt', '-np', '-f', kaynak], 90000);
+      return out.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+    } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} }
+  }
   const HIT = new Map(); // kullanıcı başı dakikalık sınır
   const sinir = (uid, n) => { const t = Date.now(), a = (HIT.get(uid) || []).filter(x => t - x < 60e3); a.push(t); HIT.set(uid, a); return a.length > n; };
   const temizT = setInterval(() => HIT.clear(), 10 * 60e3); if (temizT.unref) temizT.unref();
@@ -120,7 +137,20 @@ module.exports = function (X) {
         const m = C.meiliUrl ? await meiliKur() : null; return send(res, 200, { ok: true, meili: m });
       }
     }
-    if (X.ses) return X.ses(req, res, u, se, x, { C, sinir });
+    /* ---------- Paket 2: ses → yazı ---------- */
+    if (p === '/api/ses/durum' && Mt === 'GET') { if (!x.isStaff && !x.isTailor) return send(res, 403, { error: 'Yetkiniz yok' }); return send(res, 200, { sunucu: !!(C.whisperUrl || (C.whisperBin && C.whisperModel)), motor: C.whisperUrl ? 'whisper-sunucu' : C.whisperBin ? 'whisper-ikili' : '' }); }
+    if (p === '/api/ses/yaziya-cevir' && Mt === 'POST') {
+      if (!x.isStaff && !x.isTailor) return send(res, 403, { error: 'Bu rol sesle yazamaz' });
+      if (sinir('ses:' + se.uid, 12)) return send(res, 429, { error: 'Dakikada en fazla 12 ses kaydı; biraz bekleyin' });
+      if (!C.whisperUrl && !(C.whisperBin && C.whisperModel)) return send(res, 501, { error: 'Sunucuda ses tanıma (whisper.cpp) kurulu değil', yedek: 'tarayici' });
+      let b; try { b = await body(req, 6e6); } catch (e) { return send(res, 413, { error: 'Ses kaydı çok büyük (en fazla 4 MB)' }); }
+      const sure = +b.sure || 0, mime = String(b.mime || 'audio/webm').replace(/[^a-z0-9/;=.+-]/gi, '').slice(0, 60), ham = String(b.ses || '');
+      if (sure > 31000) return send(res, 400, { error: 'Ses kaydı en fazla 30 saniye olabilir' });
+      if (!/^[A-Za-z0-9+/=]+$/.test(ham)) return send(res, 400, { error: 'Ses verisi okunamadı' });
+      const buf = Buffer.from(ham, 'base64'); if (!buf.length) return send(res, 400, { error: 'Ses kaydı boş' }); if (buf.length > 4 * 1024 * 1024) return send(res, 413, { error: 'Ses kaydı çok büyük (en fazla 4 MB)' });
+      try { const metin = await yaziyaCevir(buf, mime); return send(res, 200, { metin, motor: C.whisperUrl ? 'whisper-sunucu' : 'whisper-ikili' }); }
+      catch (e) { log && log('Ses tanıma hatası: ' + e.message); return send(res, 502, { error: 'Ses yazıya çevrilemedi: ' + String(e.message).slice(0, 120), yedek: 'tarayici' }); }
+    }
     return send(res, 404, { error: 'Bulunamadı' });
   });
   return { ara, yerelKur, motor: () => M, ayar: () => C };

@@ -65,7 +65,10 @@ service cloud.firestore {
       allow read: if isStaff() || isTailor();
       allow create, delete: if isStaff();
       allow update: if isStaff() || (isTailor() && keysOnly(['stage', 'st', 'tby'])
-        && request.resource.data.stage in ['kesildi', 'dikildi']);
+        && request.resource.data.stage in ['kesildi', 'dikildi'])
+        // Terzi notu (sesli dikte dahil): yalnızca not alanları, kendi adına, en fazla 1000 karakter
+        || (isTailor() && keysOnly(['tnot', 'tnotAt', 'tnotBy']) && request.resource.data.tnotBy == request.auth.uid
+          && request.resource.data.tnot is string && request.resource.data.tnot.size() <= 1000);
     }
     match /photos/{id} {
       allow read: if isStaff() || isTailor() || isScreen();

@@ -36,3 +36,5 @@ http.createServer((q,r)=>{let b='';q.on('data',c=>b+=c);q.on('end',()=>{const J=
   if(u.pathname==='/indexes/marifa/search'){const x=JSON.parse(b),n=s=>String(s||'').toLocaleLowerCase('tr');const es=(MS.synonyms||{})[n(x.q)]||[];const qs=[n(x.q),...es];
     const hits=[...MD.values()].filter(d=>qs.some(w=>n(d.baslik+' '+d.alt+' '+(d.ara||'')+' '+(d.kod||[]).join(' ')).includes(w))).slice(0,x.limit||20);fs.appendFileSync(F('sahte.log'),JSON.stringify({meili:x.q,n:hits.length})+'\n');return J({hits})}
   J({},404)})}).listen(+(process.env.E2E_MEILI_PORT||9445));
+// Sahte whisper.cpp sunucusu (E2E_WHISPER_PORT, varsayılan 9446): /inference → whisper.txt içeriği
+http.createServer((q,r)=>{let n=0;q.on('data',c=>n+=c.length);q.on('end',()=>{if(q.url!=='/inference'){r.writeHead(404);return r.end()}let t='';try{t=fs.readFileSync(F('whisper.txt'),'utf8')}catch(e){}fs.appendFileSync(F('sahte.log'),JSON.stringify({whisper:n})+'\n');r.writeHead(200,{'content-type':'application/json'});r.end(JSON.stringify({text:t}))})}).listen(+(process.env.E2E_WHISPER_PORT||9446));

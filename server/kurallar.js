@@ -58,7 +58,8 @@ module.exports = function (X) {
       }
       case 'audit': return op === 'create' && x.active && A.uid === se.uid && A.ts === reqTime;
       case 'wjobs':
-        if (op === 'update') return x.isStaff || (x.isTailor && onlyKeys(B, A, ['stage', 'st', 'tby']) && ['kesildi', 'dikildi'].includes(A.stage));
+        if (op === 'update') return x.isStaff || (x.isTailor && onlyKeys(B, A, ['stage', 'st', 'tby']) && ['kesildi', 'dikildi'].includes(A.stage))
+          || (x.isTailor && onlyKeys(B, A, ['tnot', 'tnotAt', 'tnotBy']) && A.tnotBy === se.uid && typeof A.tnot === 'string' && A.tnot.length <= 1000); // terzi notu (sesli dikte)
         return x.isStaff;
       case 'photos': return op === 'delete' ? x.isAdmin : x.isStaff;
       case 'leases': return x.isStaff;
