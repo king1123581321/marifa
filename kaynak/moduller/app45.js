@@ -2,25 +2,45 @@
    Ayarlar › Excel fiyat listesi: barkodu kayıtlı olmayan satırlar (ad, alış, satış, adet, kategori) önizlenir;
    sahip/yönetici onaylarsa yeni ürün kartı + maliyet (costs, ADMIN_C) + "Mal kabul" stok hareketi yazılır (etiket kuyruğuna da düşer).
    Sütun eşleme (Modül 41, app27 xeHesapla) olduğu gibi kalır; bu modül "Adet" ve "Kategori" sütunlarını tanır ve önizlemenin altına kart ekler.
+   "Alış faturası olarak gir": aynı liste Toptan › alış faturası düzenleyicisine dolar (firma borcu + maliyet + stok, purKaydet). Excel'den
+   stoğu zaten girilmiş ürünler (adj.ref 'xl:') için stok yeniden eklenmez (ED.stokAtla) — borç ve maliyet yine yazılır.
    Satış fiyatı sütunu yoksa ürün fiyatsız açılır (sonra toplu fiyatla verilir). Tutarlar kuruş, adet tam sayı. Önek: XN*. */
 function xlYeniKart(miss){const xs=(miss||[]).filter(m=>m.name);if(!ADMIN||!xs.length)return '';const adet=xs.reduce((a,m)=>a+m.qty,0),alis=xs.reduce((a,m)=>a+m.cost*m.qty,0),fiyatsiz=xs.filter(m=>!m.price).length;
   return `<div class="card" style="margin-top:14px"><h3 style="font-size:15px;margin:0 0 4px">Yeni ürün olarak ekle</h3>
    <p class="muted" style="margin:0 0 8px"><b>${xs.length}</b> yeni ürün · <b>${adet}</b> adet mal kabul${alis?` · alış toplamı <b>${TL(alis)}</b>`:''}${fiyatsiz?` · ${fiyatsiz} ürünün satış fiyatı yok`:''}</p>
    <div style="max-height:30vh;overflow:auto">${xs.slice(0,300).map(m=>`<div class="row"><div class="m"><div class="t">${esc(m.name)}</div><div class="d">${esc(m.bc)} · ${m.qty} adet${m.cost?' · alış '+TL(m.cost):''}</div></div><div class="k num">${m.price?TL(m.price):'—'}</div></div>`).join('')}</div>
    <div class="acts" style="margin-top:10px"><button class="btn p" data-a="xlNew">${xs.length} ürünü ekle ve stoğa gir</button></div></div>`}
-A.xlNew=async b=>{if(!ADMIN||!XLP)return;const xs=XLP.miss.filter(m=>m.name&&!byBC(m.bc));if(!xs.length)return toast('Eklenecek yeni ürün yok');
+function xlFaturaKart(tum){const xs=(tum||[]).filter(m=>m.qty>0&&m.cost>0);if(!ADMIN||!xs.length)return '';const top=xs.reduce((a,m)=>a+m.cost*m.qty,0);
+  return `<div class="card" style="margin-top:14px"><h3 style="font-size:15px;margin:0 0 4px">🧾 Alış faturası olarak gir (tedarikçiye borç)</h3>
+   <p class="muted" style="margin:0 0 8px">${xs.length} satır · ${TL(top)}. Toptan › Alış faturası açılır; kontrol edip kaydedince tedarikçinin cari hesabına borç, ürünlere alış fiyatı yazılır. Kayıtlı olmayan ürünler açılır; stoğu Excel’den zaten girilmiş ürünlerin stoğu ikinci kez eklenmez.</p>
+   <div class="cols"><label class="field"><span>Tedarikçi</span><input id="xlFirma" list="xlFirmaL" placeholder="ör. Damgacı Tekstil" autocomplete="off"><datalist id="xlFirmaL">${vals('firms').map(f=>`<option value="${esc(f.name||'')}">`).join('')}</datalist></label>
+    <label class="field"><span>Fatura no</span><input id="xlFNo" placeholder="ör. X-821427" autocomplete="off"></label></div>
+   <div class="acts"><button class="btn" data-a="xlFatura">Alış faturasını aç</button></div></div>`}
+A.xlFatura=async b=>{if(!ADMIN||!XLP||!XLP.tum)return;const xs=XLP.tum.filter(m=>m.qty>0&&m.cost>0);if(!xs.length)return;
+  const ad=String(($('#xlFirma')||{}).value||'').trim(),fno=String(($('#xlFNo')||{}).value||'').trim();if(!ad)return toast('Tedarikçi adını yazın.',1);
+  b.disabled=true;const at=nowISO(),lines=[],atla=[];let yeni=0;
+  for(const m of xs){let h=byBC(m.bc),pid=h&&h[0];
+    if(!pid&&m.name){pid=rid();if(!(await put('products',pid,{name:String(m.name).slice(0,120),cat:CATS.includes(m.cat)?m.cat:'Ev Tekstili',unit:'adet',color:'',size:'',bc:/^\d{8,14}$/.test(m.bc)&&!bcUsed(m.bc)?m.bc:newEAN(),priceK:m.price|0,stock0:0,min:1,at})))continue;yeni++}
+    if(!pid)continue;
+    if(vals('adj').some(a=>a.pid===pid&&String(a.ref||'').startsWith('xl:')))atla.push(pid);
+    lines.push({pid,name:S.products[pid]?S.products[pid].name:m.name,bc:m.bc,var:'',qty:m.qty,u:'a',unitK:m.cost,discK:0,kdv:0})}
+  const nf=ad.toLocaleLowerCase('tr'),f=vals('firms').find(x=>String(x.name||'').toLocaleLowerCase('tr')===nf);XLP=null;closeSheet();
+  edAc({kind:'pur',tip:'alis',firmId:f?f.id:'',...(f?{}:{firmOneri:{name:ad}}),lines,kdvDahil:false,genelIskK:0,tarih:today(),vade:f&&f.vadeGun?addDays(today(),f.vadeGun):'',costMode:(SET().cari||{}).costMode||'son',faturaNo:fno,stokAtla:atla});
+  toast(lines.length+' satır alış faturasına aktarıldı'+(yeni?' · '+yeni+' yeni ürün açıldı':'')+(f?'':' · “Yeni tedarikçi oluştur”a basın'))};
+A.xlNew=async b=>{if(!ADMIN||!XLP)return;const parti='xl:'+rid();const xs=XLP.miss.filter(m=>m.name&&!byBC(m.bc));if(!xs.length)return toast('Eklenecek yeni ürün yok');
   if(!(await ask(xs.length+' yeni ürün eklensin ve '+xs.reduce((a,m)=>a+m.qty,0)+' adet mal kabul olarak stoğa girilsin mi?','Ekle')))return;
   b.disabled=true;let n=0,q=0;const at=nowISO(),gun=today();
   for(const m of xs){const pid=rid(),cat=CATS.includes(m.cat)?m.cat:'Ev Tekstili',bc=/^\d{8,14}$/.test(m.bc)&&!bcUsed(m.bc)?m.bc:newEAN();
     if(!(await put('products',pid,{name:String(m.name).slice(0,120),cat,unit:'adet',color:'',size:'',bc,priceK:m.price|0,stock0:0,min:1,at})))continue;n++;
     if(m.cost>0)await put('costs',pid,{costK:m.cost|0});
-    if(m.qty>0){await put('adj',rid(),{pid,qty:m.qty,why:'Mal kabul',at:nowISO(),date:gun});q+=m.qty}
+    if(m.qty>0){await put('adj',rid(),{pid,qty:m.qty,why:'Mal kabul',ref:parti,at:nowISO(),date:gun});q+=m.qty}
     if(n%20===0)b.textContent='Ekleniyor '+n+'/'+xs.length}
   if(typeof audit==='function')audit('Excel’den yeni ürün eklendi',n+' ürün · '+q+' adet mal kabul');XLP=null;closeSheet();toast(n+' ürün eklendi · '+q+' adet stoğa girdi')};
 COLRX.qty=/adet|miktar|qty|quantity/i;COLRX.cat=/kategori|category|grup/i;
 const xe60=xeHesapla;xeHesapla=function(){xe60();try{if(!XE||!XLP)return;const {rows,hi,col}=XE,m=new Map();
   for(const r of rows.slice(hi+1)){const bc=String(r[col.bc]??'').trim().replace(/\s/g,'');if(bc&&!m.has(bc))m.set(bc,r)}
   const say=v=>{const n=Math.round(parseFloat(String(v??'').replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')));return n>0&&n<=100000?n:0};
-  XLP.miss=XLP.miss.map(x=>{const r=m.get(x.bc)||[],c=col.cost>=0?parseTL(r[col.cost]):0,p=col.price>=0?parseTL(r[col.price]):0;
-    return {bc:x.bc,name:String(x.name||'').trim(),qty:col.qty>=0?say(r[col.qty]):0,cost:c>0?c:0,price:p>0?p:0,cat:col.cat>=0?String(r[col.cat]||'').trim():''}});
-  const o=$('#xlOut');if(o)o.insertAdjacentHTML('beforeend',xlYeniKart(XLP.miss))}catch(e){}};
+  const satir=(bc,ad)=>{const r=m.get(bc)||[],c=col.cost>=0?parseTL(r[col.cost]):0,p=col.price>=0?parseTL(r[col.price]):0;
+    return {bc,name:String(ad??(col.name>=0?r[col.name]:'')).trim(),qty:col.qty>=0?say(r[col.qty]):0,cost:c>0?c:0,price:p>0?p:0,cat:col.cat>=0?String(r[col.cat]||'').trim():''}};
+  XLP.miss=XLP.miss.map(x=>satir(x.bc,x.name));XLP.tum=[...m.keys()].map(bc=>satir(bc));
+  const o=$('#xlOut');if(o)o.insertAdjacentHTML('beforeend',xlYeniKart(XLP.miss)+(col.qty>=0?xlFaturaKart(XLP.tum):''))}catch(e){}};

@@ -28,7 +28,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `sifirla` | Verileri sıfırla: yedek kutusu ve SIFIRLA onayı şartı; yalnızca hareketler (kartlar kalır) ve her şey; ayarlar ve dikim ücretleri korunur; axe |
 | `musteri_once` | Önce müşteri: satışta perakende seçeneği, ölçüye dikim/taksitte kayıtlı müşteri zorunlu; yeni kayıtta telefon ve aydınlatma onayı zorunlu; tablet (kiosk) kaydı ve işleme kaldığı yerden devam; aynı telefon tekrar açılmaz; axe |
 | `online_magaza` | Online mağaza 2.0 + piyasa fiyatı: siteye çıkarma (metin, kısa adres, site fiyatı), metre ürün ve güvenlik stoğu, SEO (ürün sayfası JSON-LD, site haritası, robots), "Ayırt, mağazadan al" (KVKK zorunlu, stok rezervi, müşteri kaydı), kodla satışa alma → teslim, piyasa araştırması (sahte Anthropic web_search) → tek tuşla fiyat ve geri alma |
-| `excel_yeni_urun` | Excel/CSV alış listesinden yeni ürün + mal kabul (Modül 60): uydurma 128 satırlık liste, Adet/Kategori sütunları, maliyet, stok hareketi, %50 kâr ve 10 TL yuvarlamalı fiyat kontrolü |
+| `excel_yeni_urun` | Excel/CSV alış listesinden yeni ürün + mal kabul (Modül 60): uydurma 128 satırlık liste, Adet/Kategori sütunları, maliyet, stok hareketi, %50 kâr ve 10 TL yuvarlamalı fiyat; aynı listeyi alış faturası olarak girince tedarikçiye borç yazılır, stok ikinci kez eklenmez |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır
