@@ -58,4 +58,9 @@ cfg = {"firestore": {"rules": "firestore.rules"}, "hosting": {"public": "public"
     {"source": "sw.js", "headers": [H("Cache-Control", "no-cache")]}, {"source": "**/*.@(html|js)", "headers": [H("Cache-Control", "no-cache")]}]},
     "functions": {"source": "functions", "runtime": "nodejs20"}}
 wr(FD+'firebase.json', json.dumps(cfg, ensure_ascii=False, indent=2))
-print('Derlendi: web/index.html', len(html), '· dist/firebase', len(fbi))
+# ---- Claude sayfası (claude.ai'de tarayıcıdan açılan sürüm: window.claude veritabanı; sunucu ve Firebase katmanı yok) ----
+# Çok kullanıcılı katmanın (fb.js/yerel.js) değişkenlerine dayanan modüller için güvenli varsayılanlar: oturum yok, uygulama başlamış sayılır.
+SHIM = "\n/* ================= CLAUDE SAYFASI ================= */\nlet MYBR='',MYNAME='',ROLE='none',FS=null,ME=null,STARTED=true,SUBS=[];\n"
+cai = R(M+'head.html') + '<script>\n{\n' + '\n'.join(mods) + SHIM + a3[i:] + '\n}\n</script>\n</body></html>\n'
+os.makedirs(os.path.join(K, 'dist', 'claude'), exist_ok=True); wr(os.path.join(K, 'dist', 'claude', 'index.html'), cai); check(cai, 'claude')
+print('Derlendi: web/index.html', len(html), '· dist/firebase', len(fbi), '· dist/claude', len(cai))
