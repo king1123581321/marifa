@@ -20,7 +20,8 @@ async def senaryo(b):
     # Perakende
     await pg.goto(U + '#satis'); await pg.wait_for_timeout(800)
     await E("__x.UI.cart.push({pid:'nv',name:'Ranforce nevresim takımı',var:'Gri ekose',priceK:89900,qty:1,u:'a'},{pid:'km',name:'Kadife perdelik',var:'',priceK:30000,qty:350,u:'m'});__x.UI.pay='cash'")
-    await pg.goto(U + '#ozet'); await pg.wait_for_timeout(400); await pg.goto(U + '#satis'); await pg.wait_for_timeout(800); await pg.click('[data-a=sell]'); await pg.wait_for_timeout(1200)
+    await pg.goto(U + '#ozet'); await pg.wait_for_timeout(400); await pg.goto(U + '#satis'); await pg.wait_for_timeout(800); await pg.click('[data-a=sell]'); await pg.wait_for_timeout(600)
+    if await E("document.querySelector('#shT')?.textContent") == 'Önce müşteri seçin': await pg.click('#shB [data-a=setCust][data-id=""]'); await pg.wait_for_timeout(1500)
     bekle(await E("document.querySelector('#shT')?.textContent") == 'Satış tamamlandı', 'satış tamamlandı ekranı')
     bekle(await pg.locator('#shB [data-a=a4Fis]').count() == 1, 'satış sonrası “📄 A4 fiş” düğmesi')
     await axe(pg, 'satış tamamlandı')

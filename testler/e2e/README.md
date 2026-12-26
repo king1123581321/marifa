@@ -26,6 +26,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `a4_fis` | Perakende satış sonrası ve toptan faturada A4 fiş (metre/fiyat/KDV/imza, maliyet yok), faturalandırınca otomatik açılma ve ayarı, PDF sayfa çizimi (A4, çok sayfa), axe |
 | `coklu_dikim` | Ayarlar › Dikim ücretleri (kuruş, özel ölçü varsayılanı) → üç ürün aynı siparişte (ekle, başka ürün diktir), kalem çıkarma, satışa geçiş; axe |
 | `sifirla` | Verileri sıfırla: yedek kutusu ve SIFIRLA onayı şartı; yalnızca hareketler (kartlar kalır) ve her şey; ayarlar ve dikim ücretleri korunur; axe |
+| `musteri_once` | Önce müşteri: satışta perakende seçeneği, ölçüye dikim/taksitte kayıtlı müşteri zorunlu; yeni kayıtta telefon ve aydınlatma onayı zorunlu; tablet (kiosk) kaydı ve işleme kaldığı yerden devam; aynı telefon tekrar açılmaz; axe |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır
