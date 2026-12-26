@@ -23,6 +23,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `gorsel_araclar` | Tesseract ile internetsiz fatura okuma (önizleme, güven, kuruş/cm, onaysız yazma yok), U²-Netp ile kumaş arka planı kaldırma (ilerleme, 1600 px sınırı, geri al), axe. `web/vendor` gerekir (`node scripts/vendor.js`) |
 | `paket_sihirbazi` | Yönetici şablonu arayüzden kurar (kuruş/cm, baz puan indirim) → 4 adım → sepet (yalnızca stoktakiler, indirim yalnızca onlara) ve çeyiz listesi; stoksuz kalem ön siparişe; axe |
 | `hatirlatma` | Kuyruk KVKK’ya göre üretilir (telefon yazılmaz) → tek/toplu onay → zamanı gelenler sahte Meta’ya WhatsApp şablonuyla gider; erken/iptal/onayı geri çekilen gitmez; ayarlar; axe |
+| `a4_fis` | Perakende satış sonrası ve toptan faturada A4 fiş (metre/fiyat/KDV/imza, maliyet yok), faturalandırınca otomatik açılma ve ayarı, PDF sayfa çizimi (A4, çok sayfa), axe |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır
