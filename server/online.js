@@ -37,7 +37,10 @@ module.exports = function (X) {
 
   /* ================= Stok (istemcideki calc() ile aynı) ================= */
   const stoklar = () => require('./stok.js').stokDepodan(DOCS).st; // ortak stok hesabı (server/stok.js)
-  const satilir = p => p && p.web === true && !p.svc && p.unit !== 'metre' && (p.priceK || 0) > 0;
+  const VT = require('./vitrin-cekirdek.js'); // online mağaza saf çekirdeği (slug, site fiyatı, metre/cm, ayırtma)
+  const satilir = VT.satilir;
+  const SA = () => ({ ayirtAcik: true, ayirtSaat: 48, kaporaYuzde: 0, guvenlikStok: 0, ...((ayar().siteAyar) || {}) });
+  const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
   const varyant = p => [p.vno ? 'Var. ' + p.vno : '', p.color, p.size].filter(Boolean).join(' · ');
 
   /* ================= Bildirim kanalları ================= */
@@ -81,10 +84,12 @@ module.exports = function (X) {
     throw new Error('WhatsApp ya da Netgsm bağlı değil');
   }
   const KANAL = { site: 'internet sitesi', trendyol: 'Trendyol' };
-  const ozet = d => (d.satirlar || []).map(l => l.n + (l.var ? ' (' + l.var + ')' : '') + ' ×' + l.q).join(', ');
+  const mik = l => l.u === 'm' ? (l.q / 100).toLocaleString('tr-TR') + ' m' : '×' + l.q;
+  const ozet = d => (d.satirlar || []).map(l => l.n + (l.var ? ' (' + l.var + ')' : '') + ' ' + mik(l)).join(', ');
   async function bildir(d, tur) {
     const ks = kisiler(); if (!ks.length) return;
     const metin = tur === 'iptal' ? KANAL[d.kanal] + ' siparişi İPTAL edildi: ' + d.no + ' · ' + ozet(d) + '. Paketlemeyin.'
+      : d.tip === 'ayirt' ? 'Yeni ayırtma (mağazadan alacak): ' + d.no + ' · ' + ozet(d) + ' · ' + TL(d.tutarK) + (d.kaporaK ? ' · kapora ' + TL(d.kaporaK) + ' ödendi' : '') + ' · ' + (d.ad || '') + ' · son gün ' + String(d.sonTarih || '').slice(0, 16).replace('T', ' ') + '. Ürünleri ayırıp MARİFA › Sipariş’ten “Hazır” işaretleyin.'
       : 'Yeni ' + KANAL[d.kanal] + ' siparişi: ' + d.no + ' · ' + ozet(d) + ' · ' + TL(d.tutarK) + ' · ' + (d.ad || '') + (d.il ? ' (' + d.il + ')' : '') + '. Paketleyince MARİFA › Online siparişler’den işaretleyin.';
     for (const k of ks) {
       try { await mesajGonder(k, 'sablonSiparis', metin); } catch (e) { hataYaz(e); }
@@ -97,7 +102,7 @@ module.exports = function (X) {
   const bildirSonra = (d, tur) => setImmediate(() => bildir(d, tur).catch(hataYaz));
 
   /* ================= Her sabah kargo listesi ================= */
-  const bekleyen = () => col('online').filter(([, d]) => d.durum === 'yeni' || d.durum === 'paket').sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)));
+  const bekleyen = () => col('online').filter(([, d]) => d.tip !== 'ayirt' && (d.durum === 'yeni' || d.durum === 'paket')).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)));
   function listeMetni() {
     const xs = bekleyen(); if (!xs.length) return '';
     const g = trGun().split('-').reverse().join('.');
@@ -119,8 +124,8 @@ module.exports = function (X) {
   /* ================= Sipariş kaydı (MARİFA satışı + online kayıt) ================= */
   function siparisNo(on) { const y = trGun().slice(0, 4), pre = on + '-' + y + '-'; let n = 0; for (const [id] of col('orders')) if (id.startsWith(pre)) n = Math.max(n, +id.slice(pre.length) || 0); return pre + String(n + 1).padStart(4, '0'); }
   function satisYaz(oid, d, yontem) {
-    const at = nowISO(), gun = trGun(), lines = d.satirlar.map(l => { const p = (DOCS.get('products/' + l.pid) || {}).d; return { pid: p ? l.pid : '', name: l.n, var: l.var || '', priceK: l.fiyatK, qty: l.q, u: 'a', roll: '', rem: '', svc: false, kdv: p ? (p.kdv ?? 20) : 20, ret: 0, del: l.q }; });
-    const sub = lines.reduce((a, l) => a + l.priceK * l.qty, 0) + (d.kargoK || 0), tot = d.tutarK;
+    const at = nowISO(), gun = trGun(), lines = d.satirlar.map(l => { const p = (DOCS.get('products/' + l.pid) || {}).d; return { pid: p ? l.pid : '', name: l.n, var: l.var || '', priceK: l.fiyatK, qty: l.q, u: l.u === 'm' ? 'm' : 'a', roll: '', rem: '', svc: false, kdv: p ? (p.kdv ?? 20) : 20, ret: 0, del: l.q }; });
+    const sub = d.satirlar.reduce((a, l) => a + (l.tutarK != null ? l.tutarK : l.fiyatK * l.q), 0) + (d.kargoK || 0), tot = d.tutarK;
     if (d.kargoK) lines.push({ pid: '', name: 'Kargo', var: '', priceK: d.kargoK, qty: 1, u: 'a', roll: '', rem: '', svc: true, kdv: 20, ret: 0, del: 1 });
     serverWrite('orders/' + oid, { at, date: gun, cid: '', type: 'card', status: 'ok', subK: sub, discK: Math.max(0, sub - tot), totalK: tot, lines, pays: [{ at, date: gun, amt: tot, method: yontem, kind: 'sale' }], returns: [], dels: [{ date: gun, all: 1 }], dowry: '', curtain: '', by: KANAL[d.kanal], due: '', prod: false, stage: 'alindi', ch: d.kanal, onl: d.id });
   }
@@ -180,12 +185,14 @@ module.exports = function (X) {
     for (const it of sepet) {
       const pid = String(it.id || ''), q = Math.floor(+it.q), p = (DOCS.get('products/' + pid) || {}).d;
       if (!satilir(p)) throw new Error('Sepetteki bir ürün artık satışta değil');
-      if (!(q >= 1 && q <= 99)) throw new Error('Adet hatalı');
-      if (q > Math.floor(st[pid] || 0)) throw new Error(p.name + ' için yeterli stok yok (kalan ' + Math.max(0, Math.floor(st[pid] || 0)) + ')');
+      const u = VT.birim(p), kalan = VT.gorunenStok(st[pid], p, SA().guvenlikStok);
+      if (!VT.miktarGecerli(q, u)) throw new Error(u === 'm' ? 'Metre en az 1, 0,5 m adımlarla seçilir' : 'Adet hatalı');
+      if (q > kalan) throw new Error(p.name + ' için yeterli stok yok (kalan ' + (u === 'm' ? (kalan / 100).toLocaleString('tr-TR') + ' m' : kalan) + ')');
       if (satirlar.some(l => l.pid === pid)) throw new Error('Sepet hatalı');
-      satirlar.push({ pid, n: temiz(p.name, 120), var: temiz(varyant(p), 60), q, fiyatK: p.priceK, cat: p.cat || 'Genel' });
+      const fiyatK = VT.siteFiyatK(p), wb = p.webBilgi || {};
+      satirlar.push({ pid, n: temiz(wb.baslik || p.name, 120), var: temiz(varyant(p), 60), q, u, fiyatK, tutarK: VT.satirTutarK(fiyatK, q, u), cat: p.cat || 'Genel' });
     }
-    const ara = satirlar.reduce((a, l) => a + l.fiyatK * l.q, 0), s = C.site, kargoK = s.ucretsizK && ara >= s.ucretsizK ? 0 : (s.kargoK || 0);
+    const ara = satirlar.reduce((a, l) => a + l.tutarK, 0), s = C.site, kargoK = s.ucretsizK && ara >= s.ucretsizK ? 0 : (s.kargoK || 0);
     return { satirlar, araK: ara, kargoK, tutarK: ara + kargoK };
   }
   function siteOnaylandi(bid, r) {
@@ -201,6 +208,50 @@ module.exports = function (X) {
   }
   setInterval(() => { const n = Date.now(); let d = false; for (const [k, b] of Object.entries(C.bekle)) if (n - (b.bitti || b.t) > (b.oid ? 7 : 1) * 86400e3) { delete C.bekle[k]; d = true; } if (d) kaydet(); }, 3600e3);
 
+  /* ================= Ayırt, mağazadan al ================= */
+  C.ayirt = C.ayirt || {};
+  // Telefon eşleşirse mevcut müşteriye bağlanır (izinler eklenir, log tutulur); yoksa yeni müşteri açılır. KVKK kaydı src:'site'.
+  function musteriBagla(m, onay) {
+    const at = nowISO(), log = { at, src: 'site', proc: true, wa: !!onay.wa, mkt: !!onay.mkt };
+    const ex = col('customers').find(([, c]) => c && !c.anon && tel10(c.phone) === m.tel);
+    if (ex) { const [id, c0] = ex, c = JSON.parse(JSON.stringify(c0)), k = c.kvkk || {}; if (!k.proc) k.proc = at; if (onay.wa && !k.wa) k.wa = at; if (onay.mkt && !k.mkt) k.mkt = at; k.log = [...(k.log || []), log].slice(-50); c.kvkk = k; serverWrite('customers/' + id, c); return id; }
+    const id = 'c' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    serverWrite('customers/' + id, { name: (m.ad + ' ' + m.soyad).trim(), phone: '0' + m.tel, addr: '', at, src: 'site', kvkk: { proc: at, wa: onay.wa ? at : '', mkt: onay.mkt ? at : '', log: [log] } });
+    return id;
+  }
+  function ayirtOnayla(bid, a, r) {
+    const id = 'ay-' + bid; if ((DOCS.get('online/' + id) || {}).d) return (DOCS.get('online/' + id) || {}).d;
+    const at = nowISO(), no = VT.ayirtNo(col('online').map(([, d]) => d.ayirtKod || ''), trGun().slice(0, 4)), cid = musteriBagla(a.m, a.onay || {});
+    const d = { id, kanal: 'site', tip: 'ayirt', no, ayirtKod: no, at, ad: a.m.ad + ' ' + a.m.soyad, tel: '0' + a.m.tel, satirlar: a.h.satirlar.map(({ cat, ...l }) => l), kargoK: 0, tutarK: a.h.araK, kaporaK: r ? a.kaporaK : 0,
+      sonTarih: VT.sonTarih(Date.now(), SA().ayirtSaat), durum: 'yeni', cid, dogrulandi: !!a.dogru, ...(r ? { odeme: { yer: 'iyzico', id: String(r.paymentId || ''), kapora: true } } : {}), log: [{ d: 'yeni', at, by: 'İnternet sitesi' }] };
+    serverWrite('online/' + id, d);
+    if (d.kaporaK) serverWrite('preorders/' + id, { cid, pid: d.satirlar[0].pid, desc: 'Online ayırtma ' + no + ' kaporası', depK: d.kaporaK, depM: 'card', st: 'wait', at, by: 'İnternet sitesi', online: id });
+    serverAudit('İnternet sitesi ayırtması', no + ' · ' + TL(d.tutarK) + (d.kaporaK ? ' · kapora ' + TL(d.kaporaK) : '') + (d.dogrulandi ? '' : ' · telefon doğrulanmadı'));
+    bildirSonra(d, 'yeni');
+    if (smsHazir() && X.sms()) X.sms()(d.tel, 'Sayın ' + d.ad + ', ' + magaza() + ' ayırtmanız alındı. Ayırtma kodu: ' + no + '. Son teslim alma: ' + String(d.sonTarih).slice(0, 10).split('-').reverse().join('.') + '. Mağazada bu kodu gösterin.').catch(() => {});
+    a.no = no; a.bitti = Date.now(); kaydet(); return d;
+  }
+  // Süresi dolan ayırtmalar: rezerv kalkar (kilidin sahibi sunucuda)
+  function ayirtSuresi(kim) {
+    if (KL && !KL.bizde('online') && !kim) return 0; let n = 0; const t = Date.now();
+    for (const [id, d] of col('online')) if (d.tip === 'ayirt' && VT.AKTIF.includes(d.durum) && Date.parse(d.sonTarih) < t) { durumYaz(id, 'suresi_doldu', kim || 'Sistem'); n++; serverAudit('Ayırtma süresi doldu', d.no + (d.kaporaK ? ' · kapora ' + TL(d.kaporaK) + ' iade/mahsup bekliyor' : '')); }
+    return n;
+  }
+  setInterval(() => { try { ayirtSuresi(null); } catch (e) { log('Ayırtma süre denetimi: ' + e.message); } }, 60e3);
+  setInterval(() => { const n = Date.now(); let d = false; for (const [k, a] of Object.entries(C.ayirt)) if (n - (a.bitti || a.t) > (a.no ? 2 : 1) * 86400e3) { delete C.ayirt[k]; d = true; } if (d) kaydet(); }, 3600e3);
+  const AYT = new Map(); // telefon başına saatte en fazla 5 ayırtma denemesi
+  const telCok = tel => { const t = Date.now(), a = (AYT.get(tel) || []).filter(z => t - z < 3600e3); a.push(t); AYT.set(tel, a); return a.length > 5; };
+  async function ayirtDevam(bid, a, req) {
+    if (a.kaporaK > 0) {
+      const adr = { address: saticiBilgi().adres || magaza(), contactName: a.m.ad + ' ' + a.m.soyad, city: 'Istanbul', country: 'Turkey' }, cb = tabanUrl(req) + '/api/site/iyzico';
+      const istekO = { locale: 'tr', conversationId: bid, price: fiyat(a.kaporaK), basketId: bid, paymentGroup: 'PRODUCT', buyer: { id: 'M' + a.m.tel, name: a.m.ad, surname: a.m.soyad, identityNumber: '11111111111', email: a.m.eposta, gsmNumber: '+90' + a.m.tel, registrationAddress: adr.address, city: 'Istanbul', country: 'Turkey', ip: '127.0.0.1' }, shippingAddress: adr, billingAddress: adr, basketItems: [{ id: 'KAPORA', price: fiyat(a.kaporaK), name: 'Ayırtma kaporası', category1: 'Kapora', itemType: 'VIRTUAL' }], callbackUrl: cb, currency: 'TRY', paidPrice: fiyat(a.kaporaK), enabledInstallments: [1] };
+      const r = await iyz('/payment/iyzipos/checkoutform/initialize/auth/ecom', istekO);
+      if (r.status !== 'success' || !r.token || !r.paymentPageUrl) throw new Error('Ödeme sayfası açılamadı: ' + (r.errorMessage || 'iyzico hatası'));
+      C.bekle[bid] = { t: Date.now(), tok: r.token, ayirt: true, m: a.m, h: a.h }; kaydet(); return { url: r.paymentPageUrl };
+    }
+    const d = ayirtOnayla(bid, a, null); return { no: d.no, sonTarih: d.sonTarih, tutarK: d.tutarK };
+  }
+
   /* ================= Herkese açık site API ================= */
   const HIT = new Map();
   const cok = (ip, n) => { const t = Date.now(), a = (HIT.get(ip) || []).filter(z => t - z < 60e3); a.push(t); HIT.set(ip, a); return a.length > n; };
@@ -213,10 +264,12 @@ module.exports = function (X) {
     const p = u.pathname, M = req.method, ip = (CFG.behindProxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || '';
     if (cok(ip, 120)) return send(res, 429, { error: 'Çok fazla istek, biraz sonra deneyin' });
     if (!C.site.acik && p !== '/api/site/iyzico') return send(res, 503, { error: 'Site şu an kapalı', kapali: true });
-    if (p === '/api/site/bilgi' && M === 'GET') { const a = ayar(); return send(res, 200, { magaza: magaza(), tel: a.phone || '', ig: (a.ig && a.ig.handle) || '', satici: saticiBilgi(), kargoK: C.site.kargoK || 0, ucretsizK: C.site.ucretsizK || 0, odeme: iyzHazir(), sure: C.site.sure || '1–3 iş günü', test: !(C.site.iyz && C.site.iyz.canli) }); }
+    if (p === '/api/site/bilgi' && M === 'GET') { const a = ayar(); return send(res, 200, { magaza: magaza(), tel: a.phone || '', ig: (a.ig && a.ig.handle) || '', satici: saticiBilgi(), kargoK: C.site.kargoK || 0, ucretsizK: C.site.ucretsizK || 0, odeme: iyzHazir(), ayirt: SA().ayirtAcik !== false ? { saat: SA().ayirtSaat, kaporaYuzde: iyzHazir() ? Math.max(0, Math.min(50, SA().kaporaYuzde | 0)) : 0, adres: saticiBilgi().adres || a.address || '' } : null, sure: C.site.sure || '1–3 iş günü', test: !(C.site.iyz && C.site.iyz.canli) }); }
     if (p === '/api/site/urunler' && M === 'GET') {
       const st = stoklar(), out = [];
-      for (const [id, pr] of col('products')) if (satilir(pr)) { const f = DOCS.get('photos/' + id); out.push({ id, n: pr.name, v: varyant(pr), cat: pr.cat || '', p: pr.priceK, stok: Math.max(0, Math.min(99, Math.floor(st[id] || 0))), acik: temiz(pr.webAcik, 600), img: f && f.d && f.d.img ? '/api/site/foto/' + id + '?v=' + f.v : '' }); }
+      const g = SA().guvenlikStok;
+      for (const [id, pr] of col('products')) if (satilir(pr)) { const f = DOCS.get('photos/' + id), wb = pr.webBilgi || {}, u = VT.birim(pr), ks = VT.gorunenStok(st[id], pr, g);
+        out.push({ id, n: temiz(wb.baslik || pr.name, 120), v: varyant(pr), cat: pr.cat || '', p: VT.siteFiyatK(pr), u, stok: Math.min(u === 'm' ? 5000 : 99, ks), acik: temiz(wb.aciklama || pr.webAcik, 600), oz: (wb.ozellik || []).slice(0, 8).map(x => temiz(x, 90)), bk: temiz(wb.bakim, 200), slug: wb.slug || '', et: (wb.etiket || []).slice(0, 8).map(x => temiz(x, 30)), alt: temiz(wb.alt || pr.name, 120), img: f && f.d && f.d.img ? '/api/site/foto/' + id + '?v=' + f.v : '' }); }
       out.sort((a, b) => a.n.localeCompare(b.n, 'tr')); return send(res, 200, { urunler: out });
     }
     const fm = p.match(/^\/api\/site\/foto\/([A-Za-z0-9_\-]{1,80})$/);
@@ -238,7 +291,7 @@ module.exports = function (X) {
       let hs; try { hs = sepetHesap(b.sepet); } catch (e) { return send(res, 409, { error: e.message }); }
       const bid = 'S' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase(), cb = tabanUrl(req) + '/api/site/iyzico';
       const adr = { address: mus.adres + ' ' + mus.ilce + '/' + mus.il, contactName: mus.ad + ' ' + mus.soyad, city: mus.il, country: 'Turkey' };
-      const items = hs.satirlar.map(l => ({ id: l.pid, price: fiyat(l.fiyatK * l.q), name: (l.n + (l.var ? ' ' + l.var : '') + (l.q > 1 ? ' x' + l.q : '')).slice(0, 120), category1: l.cat || 'Genel', itemType: 'PHYSICAL' }));
+      const items = hs.satirlar.map(l => ({ id: l.pid, price: fiyat(l.tutarK), name: (l.n + (l.var ? ' ' + l.var : '') + (l.u === 'm' ? ' ' + (l.q / 100).toLocaleString('tr-TR') + ' m' : l.q > 1 ? ' x' + l.q : '')).slice(0, 120), category1: l.cat || 'Genel', itemType: 'PHYSICAL' }));
       if (hs.kargoK) items.push({ id: 'KARGO', price: fiyat(hs.kargoK), name: 'Kargo', category1: 'Kargo', itemType: 'VIRTUAL' });
       const istekO = { locale: 'tr', conversationId: bid, price: fiyat(hs.tutarK), basketId: bid, paymentGroup: 'PRODUCT', buyer: { id: 'M' + mus.tel, name: mus.ad, surname: mus.soyad, identityNumber: mus.tc || '11111111111', email: mus.eposta, gsmNumber: '+90' + mus.tel, registrationAddress: adr.address, city: mus.il, country: 'Turkey', ip: String(ip).replace(/^::ffff:/, '') }, shippingAddress: adr, billingAddress: adr, basketItems: items, callbackUrl: cb, currency: 'TRY', paidPrice: fiyat(hs.tutarK), enabledInstallments: [1, 2, 3, 6, 9] };
       try {
@@ -248,14 +301,46 @@ module.exports = function (X) {
         return send(res, 200, { url: r.paymentPageUrl, bid });
       } catch (e) { log('iyzico: ' + e.message); return send(res, 502, { error: 'Ödeme sistemine ulaşılamadı, lütfen tekrar deneyin' }); }
     }
+    if (p === '/api/site/ayirt' && M === 'POST') {
+      if (SA().ayirtAcik === false) return send(res, 503, { error: 'Ayırtma şu an kapalı' });
+      if (cok('y' + ip, 6)) return send(res, 429, { error: 'Çok fazla deneme, birkaç dakika sonra tekrar deneyin' });
+      let b; try { b = await body(req, 16384); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
+      if (b.web) return send(res, 400, { error: 'Geçersiz istek' }); // bal küpü alanı (botlar doldurur)
+      const m0 = b.musteri || {}, o = b.onay || {}, m = { ad: temiz(m0.ad, 40), soyad: temiz(m0.soyad, 40), tel: tel10(m0.tel), eposta: temiz(m0.eposta, 80).toLowerCase() }, h = [];
+      if (m.ad.length < 2 || m.soyad.length < 2) h.push('Ad ve soyad yazın'); if (!m.tel) h.push('Cep telefonu 05XX XXX XX XX biçiminde olmalı');
+      if (!o.kvkk) h.push('KVKK aydınlatma metnini onaylayın');
+      let hs; try { hs = sepetHesap(b.sepet); } catch (e) { return send(res, 409, { error: e.message }); }
+      const kap = iyzHazir() ? VT.kaporaK(hs.araK, SA().kaporaYuzde) : 0;
+      if (kap && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.eposta)) h.push('Kapora ödemesi için e-posta adresi gerekli');
+      if (h.length) return send(res, 400, { error: h.join('. ') });
+      if (telCok(m.tel)) return send(res, 429, { error: 'Bu telefonla çok fazla ayırtma denendi, bir saat sonra tekrar deneyin' });
+      const bid = 'Y' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase(), a = { t: Date.now(), m, h: hs, onay: { wa: !!o.wa, mkt: !!o.mkt }, kaporaK: kap, deneme: 0 };
+      if (smsHazir() && X.sms()) { const kod = String(crypto.randomInt(100000, 1000000)); a.kodH = sha(kod); C.ayirt[bid] = a; kaydet();
+        try { await X.sms()('0' + m.tel, magaza() + ' ayırtma doğrulama kodunuz: ' + kod + '. Kodu kimseyle paylaşmayın.'); } catch (e) { delete C.ayirt[bid]; kaydet(); return send(res, 502, { error: 'Doğrulama kodu gönderilemedi, lütfen tekrar deneyin' }); }
+        return send(res, 200, { bid, dogrula: true }); }
+      C.ayirt[bid] = a; kaydet(); // SMS bağlı değilse doğrulamasız (mağaza telefonla arar)
+      try { return send(res, 200, { bid, ...(await ayirtDevam(bid, a, req)) }); } catch (e) { log('Ayırtma: ' + e.message); return send(res, 502, { error: e.message.startsWith('Ödeme') ? e.message : 'Ayırtma şu an alınamadı, lütfen tekrar deneyin' }); }
+    }
+    if (p === '/api/site/ayirt-dogrula' && M === 'POST') {
+      if (cok('d' + ip, 10)) return send(res, 429, { error: 'Çok fazla deneme' });
+      let b; try { b = await body(req, 2048); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
+      const bid = String(b.bid || ''), a = C.ayirt[bid]; if (!a || !a.kodH) return send(res, 404, { error: 'Ayırtma bulunamadı, baştan deneyin' });
+      if (a.no) return send(res, 200, { no: a.no });
+      if (Date.now() - a.t > 15 * 60e3) return send(res, 410, { error: 'Kodun süresi doldu, baştan deneyin' });
+      if ((a.deneme || 0) >= 5) return send(res, 429, { error: 'Çok fazla hatalı deneme, baştan deneyin' });
+      if (!crypto.timingSafeEqual(Buffer.from(sha(String(b.kod || '').trim())), Buffer.from(a.kodH))) { a.deneme = (a.deneme || 0) + 1; kaydet(); return send(res, 400, { error: 'Kod hatalı' }); }
+      a.dogru = true; kaydet();
+      try { return send(res, 200, { bid, ...(await ayirtDevam(bid, a, req)) }); } catch (e) { log('Ayırtma: ' + e.message); return send(res, 502, { error: 'Ayırtma şu an alınamadı, lütfen tekrar deneyin' }); }
+    }
     if (p === '/api/site/iyzico' && M === 'POST') { // müşterinin tarayıcısı iyzico'dan buraya döner; sonuç iyzico'ya sorularak doğrulanır
       let f; try { f = await formOku(req); } catch (e) { return yonlendir(res, '/site.html#odeme=hata'); }
       const tok = String(f.token || ''), e = Object.entries(C.bekle).find(([, b]) => b.tok === tok); if (!tok || !e) return yonlendir(res, '/site.html#odeme=hata');
-      const [bid, b] = e; if (b.oid) return yonlendir(res, '/site.html#siparis=' + encodeURIComponent(b.oid));
+      const [bid, b] = e; if (b.oid) return yonlendir(res, '/site.html#' + (b.ayirt ? 'ayirt=' : 'siparis=') + encodeURIComponent(b.oid));
       try {
         const r = await iyz('/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: bid, token: tok });
         if (r.signature) { const s = crypto.createHmac('sha256', C.site.iyz.secret).update([r.paymentStatus, r.paymentId, r.currency, r.basketId, r.conversationId, r.paidPrice, r.price, r.token].join(':')).digest('hex'); if (s !== r.signature) log('iyzico imza farklı (' + bid + '), sonuç doğrudan iyzico’dan alındığı için ödeme durumuna göre işlem yapıldı'); }
-        if (r.status === 'success' && r.paymentStatus === 'SUCCESS' && r.basketId === bid && Math.round(parseFloat(r.price) * 100) === b.h.tutarK && r.fraudStatus !== -1) { siteOnaylandi(bid, r); return yonlendir(res, '/site.html#siparis=' + encodeURIComponent(b.oid)); }
+        if (b.ayirt) { const a = C.ayirt[bid]; if (a && r.status === 'success' && r.paymentStatus === 'SUCCESS' && r.basketId === bid && Math.round(parseFloat(r.price) * 100) === a.kaporaK && r.fraudStatus !== -1) { const d = ayirtOnayla(bid, a, r); b.oid = d.no; b.bitti = Date.now(); kaydet(); return yonlendir(res, '/site.html#ayirt=' + encodeURIComponent(d.no)); } }
+        else if (r.status === 'success' && r.paymentStatus === 'SUCCESS' && r.basketId === bid && Math.round(parseFloat(r.price) * 100) === b.h.tutarK && r.fraudStatus !== -1) { siteOnaylandi(bid, r); return yonlendir(res, '/site.html#siparis=' + encodeURIComponent(b.oid)); }
         b.hata = (r.errorMessage || r.paymentStatus || 'ödeme alınamadı').slice(0, 160); kaydet(); return yonlendir(res, '/site.html#odeme=' + encodeURIComponent(b.hata));
       } catch (er) { log('iyzico sonuç: ' + er.message); return yonlendir(res, '/site.html#odeme=hata'); }
     }
@@ -272,6 +357,18 @@ module.exports = function (X) {
       const b = await body(req, 4096), id = String(b.id || ''), d = (DOCS.get('online/' + id) || {}).d, yeni = String(b.durum || '');
       if (!d) return send(res, 404, { error: 'Sipariş bulunamadı' });
       if (d.durum === 'iptal') return send(res, 409, { error: 'Bu sipariş iptal edilmiş' });
+      if (d.tip === 'ayirt') {
+        if (!['hazir', 'teslim', 'iptal', 'yeni'].includes(yeni)) return send(res, 400, { error: 'Geçersiz durum' });
+        if (d.durum === 'teslim') return send(res, 409, { error: 'Bu ayırtma teslim edilmiş' });
+        if ((yeni === 'iptal' || yeni === 'yeni') && !y.isAdmin) return send(res, 403, { error: 'Ayırtmayı iptal etmeyi ya da geri almayı yalnızca yönetici yapabilir' });
+        if (yeni === 'teslim' && !(b.oid && (DOCS.get('orders/' + String(b.oid)) || {}).d)) return send(res, 400, { error: 'Teslim için satış kaydı gerekli' });
+        const by0 = (DOCS.get('users/' + se.uid) || {}).d, kim0 = (by0 && by0.name) || se.email || '';
+        durumYaz(id, yeni, kim0, yeni === 'teslim' ? { teslimAt: nowISO(), teslimBy: kim0, oid: temiz(b.oid, 40) } : yeni === 'hazir' ? { hazirAt: nowISO(), hazirBy: kim0 } : {});
+        serverAudit('Ayırtma: ' + { hazir: 'hazırlandı', teslim: 'teslim edildi', iptal: 'iptal edildi', yeni: 'geri alındı' }[yeni], d.no, se.uid, se.email);
+        if (yeni === 'hazir' && smsHazir() && X.sms() && d.tel) X.sms()(d.tel, 'Sayın ' + d.ad + ', ' + d.no + ' kodlu ayırtmanız hazır. ' + magaza() + ' mağazasından teslim alabilirsiniz.').catch(() => {});
+        if (yeni === 'iptal') bildirSonra(d, 'iptal');
+        return send(res, 200, { ok: true });
+      }
       if (!['paket', 'kargo', 'yeni'].includes(yeni)) return send(res, 400, { error: 'Geçersiz durum' });
       if (yeni === 'yeni' && !y.isAdmin) return send(res, 403, { error: 'Geri almayı yalnızca yönetici yapabilir' });
       const by = (DOCS.get('users/' + se.uid) || {}).d, kim = (by && by.name) || se.email || '';
@@ -282,6 +379,7 @@ module.exports = function (X) {
       return send(res, 200, { ok: true });
     }
     if (!y.isAdmin) return send(res, 403, { error: 'Yalnızca yönetici' });
+    if (p === '/api/online/ayirt-tara' && M === 'POST') return send(res, 200, { n: ayirtSuresi('Yönetici') });
     if (p === '/api/online/simdi' && M === 'POST') { try { return send(res, 200, await tyCek()); } catch (e) { return send(res, 502, { error: hataTR(e, 'Trendyol') }); } }
     if (p === '/api/online/ayar' && M === 'GET') { const s = C.site, b = C.bildir, w = b.wa || {}; return send(res, 200, { ...genel(), site: { acik: !!s.acik, adres: s.adres || '', kargoK: s.kargoK || 0, ucretsizK: s.ucretsizK || 0, sure: s.sure || '', satici: s.satici || {}, iyzKey: s.iyz && s.iyz.key ? s.iyz.key.slice(0, 6) + '…' : '' }, bildir: { kisiler: b.kisiler || [], kanal: b.kanal || 'wa', arama: b.arama !== false, aramaBas: b.aramaBas || '09:00', aramaBit: b.aramaBit || '21:00', liste: b.liste !== false, listeSaat: b.listeSaat || '09:00', wa: { phoneId: w.phoneId || '', dil: w.dil || 'tr', sablonSiparis: w.sablonSiparis || 'marifa_yeni_siparis', sablonListe: w.sablonListe || 'marifa_kargo_listesi', token: w.token ? 'kayıtlı' : '' } } }); }
     if (!y.isOwner) return send(res, 403, { error: 'Yalnızca mağaza sahibi' });
@@ -333,5 +431,20 @@ module.exports = function (X) {
 
   if (KL) KL.kaydet('online', () => !!C.site.acik || kisiler().length > 0);
   if (X.paylas) X.paylas({ waGonder: (no, sablon, metin) => waGonder(no, sablon, metin), waHazir: () => waHazir(), smsHazir: () => smsHazir() }); // bakım hatırlatmaları (bakim.js) aynı WhatsApp hesabını kullanır
-  X.hook({ site: siteApi, personel: personelApi, kok: host => { const a = String(C.site.adres || ''); if (!C.site.acik || !a) return false; try { return new URL(a).host === String(host || ''); } catch (e) { return false; } } });
+  /* ================= Arama motorları: robots, sitemap, ürün sayfaları ================= */
+  function seo(req, res, u) {
+    if (!C.site.acik) return false; const p = u.pathname, taban = tabanUrl(req), urunler = col('products').filter(([, x]) => satilir(x));
+    if (p === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + taban + '/sitemap.xml\n'); return true; }
+    if (p === '/sitemap.xml') { const xe = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
+      res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + xe(taban + '/') + '</loc></url>' + urunler.map(([id, x]) => '<url><loc>' + xe(taban + '/urun/' + ((x.webBilgi || {}).slug || id)) + '</loc></url>').join('') + '</urlset>'); return true; }
+    const m = p.match(/^\/urun\/([a-z0-9-]{1,80})$/); if (!m) return false;
+    const e = urunler.find(([id, x]) => (x.webBilgi || {}).slug === m[1] || id === m[1]); if (!e) { res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }); res.end('<!DOCTYPE html><meta charset="utf-8"><title>Ürün bulunamadı</title><p>Ürün bulunamadı. <a href="/">Mağazaya dön</a></p>'); return true; }
+    const [id, x] = e, wb = x.webBilgi || {}, h = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), url = taban + '/urun/' + (wb.slug || id), f = DOCS.get('photos/' + id), img = f && f.d && f.d.img ? taban + '/api/site/foto/' + id : '';
+    const stok = VT.gorunenStok(stoklar()[id], x, SA().guvenlikStok), ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: wb.baslik || x.name, description: wb.aciklama || '', image: img || undefined, sku: x.bc || id, offers: { '@type': 'Offer', priceCurrency: 'TRY', price: (VT.siteFiyatK(x) / 100).toFixed(2), availability: 'https://schema.org/' + (stok > 0 ? 'InStock' : 'OutOfStock'), url } }).replace(/</g, '\\u003c');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+    res.end('<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + h((wb.seo && wb.seo.t) || wb.baslik || x.name) + ' · ' + h(magaza()) + '</title><meta name="description" content="' + h((wb.seo && wb.seo.d) || wb.aciklama || '') + '"><link rel="canonical" href="' + h(url) + '"><meta property="og:type" content="product"><meta property="og:title" content="' + h(wb.baslik || x.name) + '"><meta property="og:url" content="' + h(url) + '">' + (img ? '<meta property="og:image" content="' + h(img) + '">' : '') + '<meta http-equiv="refresh" content="0;url=/site.html#urun=' + h(wb.slug || id) + '"><script type="application/ld+json">' + ld + '</script></head><body><h1>' + h(wb.baslik || x.name) + '</h1><p>' + h(wb.aciklama || '') + '</p><p><a href="/site.html#urun=' + h(wb.slug || id) + '">Ürünü mağazada görüntüle</a></p></body></html>');
+    return true;
+  }
+
+  X.hook({ seo, site: siteApi, personel: personelApi, kok: host => { const a = String(C.site.adres || ''); if (!C.site.acik || !a) return false; try { return new URL(a).host === String(host || ''); } catch (e) { return false; } } });
 };

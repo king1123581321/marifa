@@ -92,3 +92,14 @@ test('bakım hatırlatma kuyruğu (care_reminders) yalnızca sahip/yönetici; pe
   for (const u of ['per', 'ter', 'ekr']) { assert.equal(oku(u, 'care_reminders/b_o1'), false, u); assert.equal(yaz(u, 'care_reminders/b_o1', null, r), false, u); }
   assert.equal(oku('adm', 'care_reminders/b_o1'), true); assert.equal(yaz('adm', 'care_reminders/b_o1', r, { ...r, durum: 'onaylandi' }), true);
 });
+
+test('online mağaza: siteye çıkarma yalnızca sahip/yönetici; ai_ornekler ve piyasa yalnızca yönetici', () => {
+  const p = { name: 'Havlu', priceK: 10000, web: false, webBilgi: { durum: 'taslak', baslik: 'Havlu' } };
+  assert.equal(yaz('per', 'products/p9', null, p), true, 'personel taslakla ürün açar');
+  assert.equal(yaz('per', 'products/p9', null, { ...p, web: true }), false); assert.equal(yaz('per', 'products/p9', null, { ...p, webPriceK: 9000 }), false);
+  assert.equal(yaz('per', 'products/p9', p, { ...p, webBilgi: { durum: 'onay', baslik: 'Yeni' } }), true, 'personel taslağı düzenler / onaya yollar');
+  assert.equal(yaz('per', 'products/p9', p, { ...p, web: true }), false); assert.equal(yaz('per', 'products/p9', p, { ...p, webBilgi: { durum: 'yayinda' } }), false);
+  assert.equal(yaz('per', 'products/p9', p, { ...p, webPriceK: 8000 }), false); assert.equal(yaz('adm', 'products/p9', p, { ...p, web: true, webBilgi: { durum: 'yayinda' } }), true);
+  const y = { ...p, web: true, webBilgi: { durum: 'yayinda' } }; assert.equal(yaz('per', 'products/p9', y, { ...y, web: false }), false, 'personel yayından da kaldıramaz');
+  for (const c of ['ai_ornekler', 'piyasa']) { assert.ok(K.ADMIN_C.includes(c)); for (const u of ['per', 'ter', 'ekr']) { assert.equal(oku(u, c + '/x'), false, u); assert.equal(yaz(u, c + '/x', null, { medyanK: 1, onerilenK: 1 }), false, u); } assert.equal(oku('adm', c + '/x'), true); }
+});

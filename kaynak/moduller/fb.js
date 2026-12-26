@@ -1,7 +1,7 @@
 
 /* ================= FIREBASE SÜRÜMÜ ================= */
 COLS.push('wjobs');COLS.forEach(c=>{if(!S[c])S[c]={}});S.users={};
-const ADMIN_COLS=['costs','alerts','invoices','smap','payables','acc','recipes','pur_invoices','cari_hareket','care_reminders'];
+const ADMIN_COLS=['costs','alerts','invoices','smap','payables','acc','recipes','pur_invoices','cari_hareket','care_reminders','ai_ornekler','piyasa'];
 const TAILOR_COLS=['wjobs','photos'],SCREEN_COLS=['display','settings','camps','media','photos'];
 let MYBR='',MYNAME='',ROLE='none',FS=null,ME=null,STARTED=false,SUBS=[],EXPECT=COLS.length;
 ART=location.origin+location.pathname.replace(/index\.html$/,'');

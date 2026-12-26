@@ -5,7 +5,7 @@ web, csp_kaynak, csp_hedef = sys.argv[1:4]
 p = web + '/index.html'; s = open(p, encoding='utf-8').read()
 a = "window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});\n"
 assert a in s, 'başlatma satırı bulunamadı (app3.js değişmiş olabilir)'
-s = s.replace(a, a + "window.__x={S,UI,A,put,loDenetle:typeof loDenetle==='function'?loDenetle:null,CARI:typeof CARI!=='undefined'?CARI:null,SET:()=>SET(),get ROLE(){return ROLE},get SM(){return SM},get del(){return del},get FAT(){return typeof FAT!=='undefined'?FAT:null},get INV(){return typeof INV!=='undefined'?INV:null},get FST(){return typeof FST!=='undefined'?FST:null},closeSheet:()=>closeSheet(),mtm:()=>mtmSheet(),get presets(){return presets()},get a4(){return typeof a4Sayfalar==='function'?{sayfa:a4Sayfalar,toptan:a4Toptan,perakende:a4Perakende}:null}};\n")
+s = s.replace(a, a + "window.__x={S,UI,A,put,loDenetle:typeof loDenetle==='function'?loDenetle:null,CARI:typeof CARI!=='undefined'?CARI:null,SET:()=>SET(),get ROLE(){return ROLE},get SM(){return SM},get del(){return del},get FAT(){return typeof FAT!=='undefined'?FAT:null},get INV(){return typeof INV!=='undefined'?INV:null},get FST(){return typeof FST!=='undefined'?FST:null},closeSheet:()=>closeSheet(),mtm:()=>mtmSheet(),get presets(){return presets()},calc:()=>calc(),scan:c=>scanCode(c),get sell(){return sell},get a4(){return typeof a4Sayfalar==='function'?{sayfa:a4Sayfalar,toptan:a4Toptan,perakende:a4Perakende}:null}};\n")
 open(p, 'w', encoding='utf-8').write(s)
 h = lambda x: "'sha256-" + base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() + "'"
 yeni = h(re.findall(r'<script>(.*?)</script>', s, re.S)[-1])

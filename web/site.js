@@ -1,4 +1,5 @@
-/* MARİFA internet sitesi: ürünler, sepet, iyzico ile kartla ödeme. Kart bilgisi bu siteye girilmez; iyzico'nun ödeme sayfasında alınır. */
+/* MARİFA internet sitesi: ürünler, sepet, iyzico ile kartla ödeme ya da "Ayırt, mağazadan al". Kart bilgisi bu siteye girilmez; iyzico'nun ödeme sayfasında alınır.
+   Metre ürünlerde sepet miktarı santimetredir (en az 1 m, 0,5 m adım). Tutarlar kuruş. */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), app = $('#app');
@@ -8,15 +9,20 @@
   let BILGI = null, URUN = [], Q = '', KAT = '', SEPET = {}, PANEL = '', SECILI = '', HATA = '', GONDER = false, FORM = {};
   try { SEPET = JSON.parse(localStorage.getItem('marifa.sepet') || '{}') || {}; } catch (e) { SEPET = {}; }
   const sepetKaydet = () => { try { localStorage.setItem('marifa.sepet', JSON.stringify(SEPET)); } catch (e) {} };
-  const urun = id => URUN.find(u => u.id === id);
-  const kalemler = () => Object.entries(SEPET).map(([id, q]) => ({ u: urun(id), q })).filter(x => x.u && x.u.stok > 0).map(x => ({ ...x, q: Math.min(x.q, x.u.stok) }));
-  function hesap() { const ks = kalemler(), ara = ks.reduce((a, k) => a + k.u.p * k.q, 0), kargo = !ks.length ? 0 : BILGI.ucretsizK && ara >= BILGI.ucretsizK ? 0 : BILGI.kargoK || 0; return { ks, ara, kargo, tot: ara + kargo, adet: ks.reduce((a, k) => a + k.q, 0) }; }
+  const urun = id => URUN.find(u => u.id === id || (u.slug && u.slug === id));
+  const MT = u => u && u.u === 'm', ADIM = u => MT(u) ? 50 : 1, ILK = u => MT(u) ? 100 : 1, UST = u => MT(u) ? 5000 : 99;
+  const tut = (u, q) => MT(u) ? Math.round(u.p * q / 100) : u.p * q;
+  const mik = (u, q) => MT(u) ? new Intl.NumberFormat('tr-TR').format(q / 100) + ' m' : String(q);
+  const fyt = u => TL(u.p) + (MT(u) ? ' / m' : '');
+  const sinir = (u, q) => { const m = Math.min(q, u.stok, UST(u)); return MT(u) ? Math.floor(m / 50) * 50 : m; };
+  const kalemler = () => Object.entries(SEPET).map(([id, q]) => ({ u: urun(id), q })).filter(x => x.u && x.u.stok >= ILK(x.u)).map(x => ({ ...x, q: sinir(x.u, x.q) })).filter(x => x.q >= ILK(x.u));
+  function hesap() { const ks = kalemler(), ara = ks.reduce((a, k) => a + tut(k.u, k.q), 0), kargo = !ks.length ? 0 : BILGI.ucretsizK && ara >= BILGI.ucretsizK ? 0 : BILGI.kargoK || 0; return { ks, ara, kargo, tot: ara + kargo, adet: ks.reduce((a, k) => a + (MT(k.u) ? 1 : k.q), 0) }; }
   async function al(u) { const r = await fetch(u, { credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Bağlantı hatası'), j); return j; }
 
   /* ---------- Yasal metinler (satıcı bilgileriyle doldurulur; hukukçunuza kontrol ettirin) ---------- */
   function satici() { const s = BILGI.satici || {}; return 'Satıcı: ' + (s.unvan || BILGI.magaza) + '\nAdres: ' + (s.adres || '') + '\nTelefon: ' + (s.tel || '') + '\nE-posta: ' + (s.eposta || '') + (s.vkn ? '\nVergi dairesi / no: ' + (s.vd || '') + ' ' + s.vkn : '') + (s.mersis ? '\nMERSİS no: ' + s.mersis : ''); }
   function aliciMetni() { const f = FORM; return 'Alıcı: ' + ((f.ad || '') + ' ' + (f.soyad || '')).trim() + '\nAdres: ' + [f.adres, f.ilce, f.il].filter(Boolean).join(', ') + '\nTelefon: ' + (f.tel || '') + '\nE-posta: ' + (f.eposta || ''); }
-  function sepetMetni() { const h = hesap(); return h.ks.map(k => '• ' + k.u.n + (k.u.v ? ' (' + k.u.v + ')' : '') + ' × ' + k.q + ' = ' + TL(k.u.p * k.q)).join('\n') + '\nKargo: ' + (h.kargo ? TL(h.kargo) : 'Ücretsiz') + '\nToplam (KDV dahil): ' + TL(h.tot); }
+  function sepetMetni() { const h = hesap(); return h.ks.map(k => '• ' + k.u.n + (k.u.v ? ' (' + k.u.v + ')' : '') + ' × ' + mik(k.u, k.q) + ' = ' + TL(tut(k.u, k.q))).join('\n') + '\nKargo: ' + (h.kargo ? TL(h.kargo) : 'Ücretsiz') + '\nToplam (KDV dahil): ' + TL(h.tot); }
   const METIN = {
     onbilgi: () => ['ÖN BİLGİLENDİRME FORMU', satici(), aliciMetni(), 'Ürünler ve fiyatlar:\n' + sepetMetni(),
       'Ödeme: Kredi/banka kartı ile iyzico güvenli ödeme sayfası üzerinden. Kart bilgileriniz satıcıya iletilmez.',
@@ -37,12 +43,16 @@
       'KVKK m.11 kapsamındaki haklarınız (bilgi talep etme, düzeltme, silme, itiraz) için yukarıdaki iletişim bilgilerinden bize ulaşabilirsiniz.'].join('\n\n'),
     iade: () => ['İADE VE CAYMA', 'Teslim aldığınız tarihten itibaren 14 gün içinde ürünü kullanılmamış ve yeniden satılabilir halde iade edebilirsiniz. İade için ' + ((BILGI.satici || {}).eposta || '') + ' adresine ya da ' + ((BILGI.satici || {}).tel || '') + ' numarasına sipariş numaranızla yazın. Ücret iadesi, ürün bize ulaştıktan sonra en geç 14 gün içinde kartınıza yapılır. Ölçüye göre dikilen perde ve kişiye özel ürünler iade edilemez.'].join('\n\n')
   };
-  const BASLIK = { onbilgi: 'Ön bilgilendirme formu', mesafeli: 'Mesafeli satış sözleşmesi', kvkk: 'KVKK aydınlatma metni', iade: 'İade ve cayma' };
+  METIN.kvkkAyirt = () => ['KİŞİSEL VERİLERİN KORUNMASI AYDINLATMA METNİ (AYIRTMA)', 'Veri sorumlusu: ' + ((BILGI.satici || {}).unvan || BILGI.magaza),
+    'Ad, soyad, telefon ve (yazdıysanız) e-posta adresiniz; ürünlerin sizin adınıza ayrılması, kimliğinizin mağazada doğrulanması, ayırtmanızın hazır olduğunun ve süresinin bildirilmesi ile satışın tamamlanması amaçlarıyla, sözleşmenin kurulması ve ifası hukuki sebebine dayanarak işlenir. Kayıt mağazamızın müşteri listesine eklenir.',
+    'Kapora ödüyorsanız ödeme iyzico üzerinden alınır; kart bilgileriniz tarafımızca görülmez. Bildirimler SMS ya da WhatsApp ile gönderilir. Verileriniz başka amaçla ve izniniz olmadan kampanya iletisi için kullanılmaz.',
+    'KVKK m.11 kapsamındaki haklarınız (bilgi talep etme, düzeltme, silme, itiraz) için iletişim bilgilerimizden bize ulaşabilirsiniz.'].join('\n\n');
+  const BASLIK = { kvkkAyirt: 'KVKK aydınlatma metni (ayırtma)', onbilgi: 'Ön bilgilendirme formu', mesafeli: 'Mesafeli satış sözleşmesi', kvkk: 'KVKK aydınlatma metni', iade: 'İade ve cayma' };
 
   /* ---------- Görünüm ---------- */
   function ust() { const h = hesap(); return (BILGI.test ? '<div class="test">Deneme modu: kartınızdan para çekilmez.</div>' : '') + `<header><div class="hd"><div class="brand" data-x="ana">${esc(BILGI.magaza.toLocaleUpperCase('tr'))}</div><button class="cartb" data-x="sepet" aria-label="Sepet">Sepet<i>${h.adet}</i></button></div></header>`; }
-  function alt() { const s = BILGI.satici || {}; return `<footer><div class="ft"><b style="color:var(--ink)">${esc(s.unvan || BILGI.magaza)}</b><div>${esc(s.adres || '')}</div><div>${esc([s.tel, s.eposta].filter(Boolean).join(' · '))}</div>${s.vkn ? `<div>Vergi no: ${esc(s.vkn)}${s.mersis ? ' · MERSİS: ' + esc(s.mersis) : ''}</div>` : ''}<div>${Object.keys(BASLIK).map(k => `<button data-x="metin" data-k="${k}">${BASLIK[k]}</button>`).join(' · ')}</div><div>Ödemeler iyzico güvencesiyle alınır. Kart bilgileriniz bize ulaşmaz.</div></div></footer>`; }
-  function kart(u) { return `<article class="card"><button class="im" data-x="urun" data-id="${esc(u.id)}" aria-label="${esc(u.n)}" ${okImg(u.img) ? `data-bg="${esc(u.img)}"` : ''}></button><div class="in"><h3>${esc(u.n)}</h3>${u.v ? `<div class="mut">${esc(u.v)}</div>` : ''}<div class="pr">${TL(u.p)}</div>${u.stok <= 0 ? '<div class="sold">Tükendi</div>' : u.stok <= 3 ? `<div class="few">Son ${u.stok} adet</div>` : ''}<button class="btn a" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button></div></article>`; }
+  function alt() { const s = BILGI.satici || {}; return `<footer><div class="ft"><b style="color:var(--ink)">${esc(s.unvan || BILGI.magaza)}</b><div>${esc(s.adres || '')}</div><div>${esc([s.tel, s.eposta].filter(Boolean).join(' · '))}</div>${s.vkn ? `<div>Vergi no: ${esc(s.vkn)}${s.mersis ? ' · MERSİS: ' + esc(s.mersis) : ''}</div>` : ''}<div>${Object.keys(BASLIK).filter(k => k !== 'kvkkAyirt').map(k => `<button data-x="metin" data-k="${k}">${BASLIK[k]}</button>`).join(' · ')}</div><div>Ödemeler iyzico güvencesiyle alınır. Kart bilgileriniz bize ulaşmaz.</div></div></footer>`; }
+  function kart(u) { return `<article class="card"><button class="im" data-x="urun" data-id="${esc(u.id)}" aria-label="${esc(u.alt || u.n)}" ${okImg(u.img) ? `data-bg="${esc(u.img)}"` : ''}></button><div class="in"><h3>${esc(u.n)}</h3>${u.v ? `<div class="mut">${esc(u.v)}</div>` : ''}<div class="pr">${fyt(u)}</div>${u.stok < ILK(u) ? '<div class="sold">Tükendi</div>' : !MT(u) && u.stok <= 3 ? `<div class="few">Son ${u.stok} adet</div>` : ''}<button class="btn a" data-x="${MT(u) ? 'urun' : 'ekle'}" data-id="${esc(u.id)}" ${u.stok >= ILK(u) ? '' : 'disabled'}>${MT(u) ? 'Metre seç' : 'Sepete ekle'}</button></div></article>`; }
   function liste() {
     const kats = [...new Set(URUN.map(u => u.cat).filter(Boolean))], q = Q.toLocaleLowerCase('tr'), xs = URUN.filter(u => (!KAT || u.cat === KAT) && (!q || (u.n + ' ' + u.v).toLocaleLowerCase('tr').includes(q)));
     return `<input class="srch" type="search" placeholder="Ürün ara" aria-label="Ürün ara" value="${esc(Q)}" data-q="1">${kats.length > 1 ? `<div class="chips"><button data-x="kat" data-k="" aria-pressed="${!KAT}">Tümü</button>${kats.map(k => `<button data-x="kat" data-k="${esc(k)}" aria-pressed="${KAT === k}">${esc(k)}</button>`).join('')}</div>` : ''}
@@ -50,9 +60,11 @@
   }
   function sepetPaneli() {
     const h = hesap();
-    return `<h2>Sepetim<button data-x="kapat" aria-label="Kapat">×</button></h2>${h.ks.length ? h.ks.map(k => `<div class="row">${okImg(k.u.img) ? `<img src="${k.u.img}" alt="">` : '<div class="ph"></div>'}<div style="flex:1"><div style="font-weight:600">${esc(k.u.n)}</div><div class="mut">${esc(k.u.v)} · ${TL(k.u.p)}</div></div><div class="qty"><button data-x="az" data-id="${esc(k.u.id)}" aria-label="Azalt">−</button><b>${k.q}</b><button data-x="ekle" data-id="${esc(k.u.id)}" aria-label="Arttır" ${k.q >= k.u.stok ? 'disabled' : ''}>+</button></div></div>`).join('') +
+    return `<h2>Sepetim<button data-x="kapat" aria-label="Kapat">×</button></h2>${h.ks.length ? h.ks.map(k => `<div class="row">${okImg(k.u.img) ? `<img src="${k.u.img}" alt="">` : '<div class="ph"></div>'}<div style="flex:1"><div style="font-weight:600">${esc(k.u.n)}</div><div class="mut">${esc(k.u.v)} · ${fyt(k.u)}${MT(k.u) ? ' · ' + TL(tut(k.u, k.q)) : ''}</div></div><div class="qty"><button data-x="az" data-id="${esc(k.u.id)}" aria-label="Azalt">−</button><b>${mik(k.u, k.q)}</b><button data-x="ekle" data-id="${esc(k.u.id)}" aria-label="Arttır" ${k.q + ADIM(k.u) > Math.min(k.u.stok, UST(k.u)) ? 'disabled' : ''}>+</button></div></div>`).join('') +
       `<div style="margin-top:12px"><div class="tot"><span>Ara toplam</span><span>${TL(h.ara)}</span></div><div class="tot"><span>Kargo</span><span>${h.kargo ? TL(h.kargo) : 'Ücretsiz'}</span></div><div class="tot b"><span>Toplam</span><span>${TL(h.tot)}</span></div></div>
-      ${BILGI.odeme ? '<button class="btn a w" style="margin-top:12px" data-x="odeme">Ödemeye geç</button>' : '<p class="err">Kartla ödeme şu an kapalı.</p>'}` : '<p class="empty">Sepetiniz boş.</p>'}`;
+      ${BILGI.odeme ? '<button class="btn a w" style="margin-top:12px" data-x="odeme">🚚 Kargo ile gönderin · kartla öde</button>' : ''}
+      ${BILGI.ayirt ? `<button class="btn w" style="margin-top:8px" data-x="ayirt">🏬 Ayırt, mağazadan al${BILGI.ayirt.kaporaYuzde ? ' · %' + BILGI.ayirt.kaporaYuzde + ' kapora' : ' · ödemeyi mağazada yap'}</button><p class="mut" style="margin:6px 0 0">Ürünler ${BILGI.ayirt.saat} saat sizin için ayrılır; kargo ücreti yok.</p>` : ''}
+      ${!BILGI.odeme && !BILGI.ayirt ? '<p class="err">Sipariş şu an alınamıyor.</p>' : ''}` : '<p class="empty">Sepetiniz boş.</p>'}`;
   }
   const alan = (n, l, t, x) => `<label class="f"><span>${l}</span><input name="${n}" ${t || ''} value="${esc(FORM[n] || '')}" ${x || ''}></label>`;
   function odemePaneli() {
@@ -72,9 +84,31 @@
       <button class="btn a w" type="submit" ${GONDER ? 'disabled' : ''}>${GONDER ? 'Ödeme sayfası açılıyor…' : 'Kartla öde (iyzico)'}</button>
       <p class="mut" style="text-align:center">Kart bilgilerinizi iyzico’nun güvenli sayfasında gireceksiniz.</p></form>`;
   }
-  function urunPaneli() { const u = urun(SECILI); if (!u) return ''; return `<h2>${esc(u.n)}<button data-x="kapat" aria-label="Kapat">×</button></h2><div class="pd"><div class="im" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></div><div>${u.v ? `<p class="mut">${esc(u.v)}</p>` : ''}<div class="pr" style="font-size:24px">${TL(u.p)}</div>${u.stok <= 0 ? '<p class="sold">Tükendi</p>' : u.stok <= 3 ? `<p class="few">Son ${u.stok} adet</p>` : '<p class="mut">Stokta</p>'}${u.acik ? `<p>${esc(u.acik)}</p>` : ''}<button class="btn a w" data-x="ekle" data-id="${esc(u.id)}" ${u.stok > 0 ? '' : 'disabled'}>Sepete ekle</button><p class="mut">Kargoya veriliş: ${esc(BILGI.sure || '1–3 iş günü')}</p></div></div>`; }
+  function ayirtPaneli() {
+    const h = hesap(), a = BILGI.ayirt || {}, kap = a.kaporaYuzde ? Math.floor(h.ara * a.kaporaYuzde / 100) : 0;
+    return `<h2>Ayırt, mağazadan al<button data-x="sepet" aria-label="Geri">‹</button></h2><form id="af" novalidate>
+      <p class="mut" style="margin-top:0">Ürünleri ${esc(a.saat)} saat sizin adınıza ayırıyoruz. Mağazaya gelip ayırtma kodunuzu gösterin${kap ? '; kalan tutarı mağazada ödersiniz' : ', ödemeyi mağazada yapın'}.${a.adres ? '<br>📍 ' + esc(a.adres) : ''}</p>
+      <div class="two">${alan('ad', 'Ad', 'autocomplete="given-name" required')}${alan('soyad', 'Soyad', 'autocomplete="family-name" required')}</div>
+      <div class="two">${alan('tel', 'Cep telefonu', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" required')}${alan('eposta', kap ? 'E-posta (kapora için)' : 'E-posta (isteğe bağlı)', 'type="email" autocomplete="email"' + (kap ? ' required' : ''))}</div>
+      <input name="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <div class="tot"><span>Ürünler</span><span>${TL(h.ara)}</span></div>${kap ? `<div class="tot b"><span>Şimdi ödenecek kapora</span><span>${TL(kap)}</span></div>` : '<div class="tot b"><span>Mağazada ödenecek</span><span>' + TL(h.ara) + '</span></div>'}
+      <label class="chk"><input type="checkbox" name="kvkk" ${FORM.kvkk ? 'checked' : ''}><span><button type="button" data-x="metin" data-k="kvkkAyirt" style="border:0;background:none;color:var(--acc);padding:0;text-decoration:underline;cursor:pointer">KVKK aydınlatma metnini</button> okudum.</span></label>
+      <label class="chk"><input type="checkbox" name="wa" ${FORM.wa ? 'checked' : ''}><span>Ayırtmam ve fırsatlar hakkında WhatsApp’tan mesaj alabilirim (isteğe bağlı).</span></label>
+      <label class="chk"><input type="checkbox" name="mkt" ${FORM.mkt ? 'checked' : ''}><span>Kampanya ve indirimlerden SMS/e-posta ile haberdar olmak istiyorum — ticari elektronik ileti onayı (isteğe bağlı).</span></label>
+      ${HATA ? `<div class="err" role="alert">${esc(HATA)}</div>` : ''}
+      <button class="btn a w" type="submit" ${GONDER ? 'disabled' : ''}>${GONDER ? 'Gönderiliyor…' : kap ? 'Kaporayı öde ve ayırt' : 'Ayırt'}</button></form>`;
+  }
+  function kodPaneli() {
+    return `<h2>Telefonunuzu doğrulayın<button data-x="ayirt" aria-label="Geri">‹</button></h2><form id="kf" novalidate><p class="mut" style="margin-top:0">${esc(FORM.tel || '')} numarasına 6 haneli bir kod gönderdik.</p>
+      <label class="f"><span>Doğrulama kodu</span><input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>${HATA ? `<div class="err" role="alert">${esc(HATA)}</div>` : ''}
+      <button class="btn a w" type="submit" ${GONDER ? 'disabled' : ''}>${GONDER ? 'Doğrulanıyor…' : 'Doğrula ve ayırt'}</button></form>`;
+  }
+  function urunPaneli() { const u = urun(SECILI); if (!u) return ''; return `<h2>${esc(u.n)}<button data-x="kapat" aria-label="Kapat">×</button></h2><div class="pd"><div class="im" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></div><div>${u.v ? `<p class="mut">${esc(u.v)}</p>` : ''}<div class="pr" style="font-size:24px">${fyt(u)}</div>${u.stok < ILK(u) ? '<p class="sold">Tükendi</p>' : !MT(u) && u.stok <= 3 ? `<p class="few">Son ${u.stok} adet</p>` : '<p class="mut">Stokta' + (MT(u) ? ' · ' + mik(u, u.stok) : '') + '</p>'}${u.acik ? u.acik.split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('') : ''}${(u.oz || []).length ? `<ul>${u.oz.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${u.bk ? `<p class="mut">Bakım: ${esc(u.bk)}</p>` : ''}
+      ${MT(u) && u.stok >= 100 ? `<label class="f"><span>Kaç metre?</span><select id="mq">${Array.from({ length: (Math.min(u.stok, 5000) - 100) / 50 + 1 | 0 }, (_, i) => 100 + i * 50).map(q => `<option value="${q}">${mik(u, q)} · ${TL(tut(u, q))}</option>`).join('')}</select></label>` : ''}<button class="btn a w" data-x="ekle" data-id="${esc(u.id)}" ${u.stok >= ILK(u) ? '' : 'disabled'}>Sepete ekle</button><p class="mut">Kargoya veriliş: ${esc(BILGI.sure || '1–3 iş günü')}</p></div></div>`; }
   function sonuc() {
-    const h = location.hash, s = h.match(/^#siparis=([A-Za-z0-9\-]+)/), e = h.match(/^#odeme=(.*)$/);
+    const h = location.hash, s = h.match(/^#siparis=([A-Za-z0-9\-]+)/), e = h.match(/^#odeme=(.*)$/), y = h.match(/^#ayirt=(AY-\d{4}-\d{4})$/);
+    if (y) { if (!sessionStorage.getItem('marifa.temiz.' + y[1])) { SEPET = {}; sepetKaydet(); try { sessionStorage.setItem('marifa.temiz.' + y[1], '1'); } catch (x) {} } const a = BILGI.ayirt || {};
+      return `<div class="okb"><h2 style="margin-top:0">Ürünleriniz ayrıldı 🎉</h2><p>Ayırtma kodunuz:</p><p style="font-size:30px;font-weight:800;letter-spacing:2px;margin:4px 0">${esc(y[1])}</p><p>Mağazamıza gelip bu kodu gösterin${a.saat ? '; ürünler ' + esc(a.saat) + ' saat ayrılı kalır' : ''}. Hazır olunca SMS ile haber veririz.${a.adres ? '<br>📍 ' + esc(a.adres) : ''}</p><button class="btn" data-x="ana">Alışverişe devam et</button></div>`; }
     if (s) { if (!sessionStorage.getItem('marifa.temiz.' + s[1])) { SEPET = {}; sepetKaydet(); try { sessionStorage.setItem('marifa.temiz.' + s[1], '1'); } catch (x) {} } return `<div class="okb"><h2 style="margin-top:0">Siparişiniz alındı 🎉</h2><p>Sipariş numaranız: <b>${esc(s[1])}</b></p><p>Ödemeniz onaylandı. Siparişiniz hazırlanıp kargoya verildiğinde size SMS ile bilgi vereceğiz.</p><button class="btn" data-x="ana">Alışverişe devam et</button></div>`; }
     if (e) { let m = ''; try { m = decodeURIComponent(e[1]); } catch (x) {} return `<div class="okb" style="background:#fdecea;color:var(--bad)"><h2 style="margin-top:0">Ödeme tamamlanamadı</h2><p>${esc(m && m !== 'hata' ? m : 'Kartınızdan para çekilmedi. Lütfen tekrar deneyin ya da başka bir kart kullanın.')}</p><button class="btn" data-x="sepet">Sepete dön</button></div>`; }
     return '';
@@ -83,7 +117,7 @@
     if (!BILGI) return;
     document.title = BILGI.magaza + ' · Online mağaza';
     const sc = sonuc(); let pn = '';
-    if (PANEL === 'sepet') pn = sepetPaneli(); else if (PANEL === 'odeme') pn = odemePaneli(); else if (PANEL === 'urun') pn = urunPaneli(); else if (PANEL.startsWith('metin:')) { const k = PANEL.slice(6); pn = `<h2>${BASLIK[k]}<button data-x="${FORM._geri || 'kapat'}" aria-label="Kapat">×</button></h2><div class="doc">${esc(METIN[k]())}</div>`; }
+    if (PANEL === 'sepet') pn = sepetPaneli(); else if (PANEL === 'odeme') pn = odemePaneli(); else if (PANEL === 'urun') pn = urunPaneli(); else if (PANEL === 'ayirt') pn = ayirtPaneli(); else if (PANEL === 'kod') pn = kodPaneli(); else if (PANEL.startsWith('metin:')) { const k = PANEL.slice(6); pn = `<h2>${BASLIK[k]}<button data-x="${FORM._geri || 'kapat'}" aria-label="Kapat">×</button></h2><div class="doc">${esc(METIN[k]())}</div>`; }
     const odak = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.q, pos = odak ? document.activeElement.selectionStart : 0;
     app.innerHTML = ust() + `<main>${sc || liste()}</main>` + alt() + (pn ? `<div class="ov" data-x="disari"><div class="pn${PANEL === 'urun' || PANEL.startsWith('metin:') ? ' md' : ''}" role="dialog" aria-modal="true">${pn}</div></div>` : '');
     if (odak) { const i = $('[data-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }    tembel();
@@ -98,26 +132,41 @@
     xs.forEach(el => GOZ.observe(el));
   }
   function duyur(m) { let d = document.getElementById('duyuru'); if (!d) { d = document.createElement('div'); d.id = 'duyuru'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite'); d.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(d); } d.textContent = ''; setTimeout(() => d.textContent = m, 50); }
-  function formAl() { const f = $('#of'); if (!f) return; for (const el of f.elements) if (el.name) FORM[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
+  function formAl2(f) { for (const el of f.elements) if (el.name) FORM[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
+  function formAl() { const a = $('#af'); if (a) return formAl2(a); const f = $('#of'); if (!f) return; for (const el of f.elements) if (el.name) FORM[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
     if (x === 'disari' && e.target !== b) return;
-    if (PANEL === 'odeme') formAl();
+    if (PANEL === 'odeme' || PANEL === 'ayirt') formAl();
     if (x === 'ana') { location.hash = ''; PANEL = ''; } else if (x === 'sepet') { if (location.hash.startsWith('#odeme=')) location.hash = ''; PANEL = 'sepet'; HATA = ''; }
     else if (x === 'kapat' || x === 'disari') PANEL = '';
     else if (x === 'kat') KAT = b.dataset.k;
     else if (x === 'urun') { SECILI = b.dataset.id; PANEL = 'urun'; }
-    else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok <= 0) return; SEPET[u.id] = Math.min(u.stok, (SEPET[u.id] || 0) + 1); sepetKaydet(); duyur(u.n + ' sepete eklendi'); if (PANEL !== 'sepet') PANEL = 'sepet'; }
-    else if (x === 'az') { const id = b.dataset.id; SEPET[id] = (SEPET[id] || 0) - 1; if (SEPET[id] <= 0) delete SEPET[id]; sepetKaydet(); }
+    else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok < ILK(u)) return; const mq = PANEL === 'urun' && MT(u) && $('#mq'); SEPET[u.id] = sinir(u, mq ? (SEPET[u.id] || 0) + (+mq.value) : SEPET[u.id] ? SEPET[u.id] + ADIM(u) : ILK(u)); sepetKaydet(); duyur(u.n + ' sepete eklendi'); if (PANEL !== 'sepet') PANEL = 'sepet'; }
+    else if (x === 'az') { const id = b.dataset.id, u = urun(id); SEPET[id] = (SEPET[id] || 0) - ADIM(u); if (SEPET[id] < ILK(u)) delete SEPET[id]; sepetKaydet(); }
     else if (x === 'odeme') { PANEL = 'odeme'; HATA = ''; }
-    else if (x === 'metin') { e.preventDefault(); FORM._geri = PANEL === 'odeme' ? 'odemeye' : 'kapat'; PANEL = 'metin:' + b.dataset.k; }
+    else if (x === 'ayirt') { PANEL = 'ayirt'; HATA = ''; }
+    else if (x === 'metin') { e.preventDefault(); FORM._geri = PANEL === 'odeme' ? 'odemeye' : PANEL === 'ayirt' ? 'ayirt' : 'kapat'; PANEL = 'metin:' + b.dataset.k; }
     else if (x === 'odemeye') PANEL = 'odeme';
     ciz();
   });
   document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.q) { Q = e.target.value; ciz(); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PANEL) { if (PANEL === 'odeme') formAl(); PANEL = PANEL.startsWith('metin:') && FORM._geri === 'odemeye' ? 'odeme' : ''; ciz(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PANEL) { if (PANEL === 'odeme') formAl(); PANEL = PANEL.startsWith('metin:') && FORM._geri === 'odemeye' ? 'odeme' : PANEL.startsWith('metin:') && FORM._geri === 'ayirt' ? 'ayirt' : ''; ciz(); } });
+  async function gonder(yol, veri) { const r = await fetch(yol, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-MRF': '1' }, body: JSON.stringify(veri) }); const j = await r.json().catch(() => ({})); return { r, j }; }
+  let AYBID = '';
+  function ayirtBitti(j) { if (j.url) { if (!/^https:\/\//.test(j.url)) throw new Error('Ödeme adresi geçersiz'); location.href = j.url; return; } GONDER = false; PANEL = ''; location.hash = '#ayirt=' + j.no; ciz(); }
   document.addEventListener('submit', async e => {
+    if (e.target.id === 'af' || e.target.id === 'kf') { e.preventDefault(); if (GONDER) return; const af = e.target.id === 'af';
+      if (af) { formAl2(e.target); if (!hesap().ks.length) { HATA = 'Sepetiniz boş.'; return ciz(); } } GONDER = true; HATA = ''; ciz();
+      try {
+        const { r, j } = af ? await gonder('/api/site/ayirt', { sepet: hesap().ks.map(k => ({ id: k.u.id, q: k.q })), musteri: { ad: FORM.ad, soyad: FORM.soyad, tel: FORM.tel, eposta: FORM.eposta }, onay: { kvkk: !!FORM.kvkk, wa: !!FORM.wa, mkt: !!FORM.mkt }, web: FORM.web || '' })
+          : await gonder('/api/site/ayirt-dogrula', { bid: AYBID, kod: (e.target.elements.kod || {}).value || '' });
+        if (!r.ok) { HATA = j.error || 'Ayırtma yapılamadı.'; GONDER = false; if (r.status === 409) yukle(); return ciz(); }
+        if (j.dogrula) { AYBID = j.bid; GONDER = false; PANEL = 'kod'; return ciz(); }
+        ayirtBitti(j);
+      } catch (x) { HATA = 'Bağlantı hatası, lütfen tekrar deneyin.'; GONDER = false; ciz(); }
+      return; }
     if (e.target.id !== 'of') return; e.preventDefault(); formAl(); if (GONDER) return;
     const h = hesap(); if (!h.ks.length) { HATA = 'Sepetiniz boş.'; return ciz(); }
     GONDER = true; HATA = ''; ciz();
@@ -129,11 +178,11 @@
       location.href = j.url;
     } catch (x) { HATA = 'Bağlantı hatası, lütfen tekrar deneyin.'; GONDER = false; ciz(); }
   });
-  window.addEventListener('hashchange', () => { PANEL = ''; ciz(); });
+  window.addEventListener('hashchange', () => { PANEL = ''; const m = location.hash.match(/^#urun=([a-z0-9-]{1,80})$/); if (m && urun(m[1])) { SECILI = urun(m[1]).id; PANEL = 'urun'; } ciz(); });
   window.addEventListener('pageshow', ev => { if (ev.persisted) { GONDER = false; ciz(); } });
 
   async function yukle() {
-    try { const [b, u] = await Promise.all([al('/api/site/bilgi'), al('/api/site/urunler')]); BILGI = b; URUN = u.urunler || []; ciz(); }
+    try { const [b, u] = await Promise.all([al('/api/site/bilgi'), al('/api/site/urunler')]); BILGI = b; URUN = u.urunler || []; const m = location.hash.match(/^#urun=([a-z0-9-]{1,80})$/); if (m && urun(m[1])) { SECILI = urun(m[1]).id; PANEL = 'urun'; } ciz(); }
     catch (e) { app.innerHTML = `<p class="empty">${e.kapali ? 'Online mağazamız şu an kapalı. Lütfen daha sonra tekrar deneyin.' : 'Mağaza şu an açılamadı. Lütfen sayfayı yenileyin.'}</p>`; }
   }
   yukle(); setInterval(() => { if (!PANEL && !document.hidden) al('/api/site/urunler').then(u => { URUN = u.urunler || []; ciz(); }).catch(() => {}); }, 120e3);

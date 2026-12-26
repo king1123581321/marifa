@@ -29,7 +29,10 @@ for f in testler/e2e/senaryolar/${1:-*}.py; do
   n=$(basename "$f" .py); echo "== $n"
   # Her senaryo boş bir veriyle başlar (ilk kurulum + örnek veri)
   kill $NODE 2>/dev/null; sleep 1; rm -rf "$EV/veri" "$EV/db.json" "$E2E_DIR/ty_on" "$E2E_DIR/ty_ship"
-  (cd "$SRV" && MARIFA_HOME="$EV" MARIFA_PUBLIC="$WEB" MARIFA_SMS_URL=$M MARIFA_IYZ_URL=$M MARIFA_TY_URL=$M MARIFA_WA_URL=$M MARIFA_TEST_INSECURE=1 exec node server.js >> "$E2E_DIR/sunucu.log" 2>&1) & NODE=$!
+  # Senaryoya özel sunucu ayarı (ör. sahte yapay zekâ anahtarı): senaryolar/<ad>.ayar.json varsa
+  CF="$EV/ayar.json"; if [ -f "testler/e2e/senaryolar/$n.ayar.json" ]; then CF="$E2E_DIR/ayar-$n.json"
+    node -e 'const fs=require("fs"),r=f=>{try{return JSON.parse(fs.readFileSync(f,"utf8"))}catch(e){return {}}};fs.writeFileSync(process.argv[3],JSON.stringify({...r(process.argv[1]),...r(process.argv[2])}))' "$EV/ayar.json" "testler/e2e/senaryolar/$n.ayar.json" "$CF"; fi
+  (cd "$SRV" && MARIFA_CONFIG="$CF" MARIFA_HOME="$EV" MARIFA_PUBLIC="$WEB" MARIFA_SMS_URL=$M MARIFA_IYZ_URL=$M MARIFA_TY_URL=$M MARIFA_WA_URL=$M MARIFA_ANTHROPIC_URL=$M/v1/messages MARIFA_TEST_INSECURE=1 exec node server.js >> "$E2E_DIR/sunucu.log" 2>&1) & NODE=$!
   sleep 2
   if ! PYTHONPATH=testler/e2e python3 "$f"; then echo "!! $n BAŞARISIZ"; HATA=1; fi
 done

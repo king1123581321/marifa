@@ -52,3 +52,14 @@ test('rastgele 200 senaryoda istemci ve sunucu eşit', () => {
     assert.deepEqual(ist.st, sun.st, 'senaryo ' + k);
   }
 });
+
+test('online ayırtma rezervi: etkin olanlar düşer, teslim/iptal/süresi dolan düşmez; istemci ve sunucu aynı', () => {
+  const T = JSON.parse(JSON.stringify(S));
+  T.online = { y1: { tip: 'ayirt', durum: 'yeni', satirlar: [{ pid: 'a', q: 2 }, { pid: 'm', q: 150 }] }, y2: { tip: 'ayirt', durum: 'hazir', satirlar: [{ pid: 'a', q: 1 }] },
+    y3: { tip: 'ayirt', durum: 'teslim', satirlar: [{ pid: 'a', q: 5 }] }, y4: { tip: 'ayirt', durum: 'suresi_doldu', satirlar: [{ pid: 'a', q: 5 }] }, k1: { kanal: 'site', durum: 'yeni', satirlar: [{ pid: 'a', q: 9 }] } };
+  const sun = stokHesapla({ products: ent(T.products), adj: ent(T.adj), orders: ent(T.orders), dowry: ent(T.dowry), online: ent(T.online) });
+  assert.equal(sun.st.a, 11 - 3); assert.equal(sun.st.m, 4375 - 150); assert.equal(sun.res.a, 2 + 3);
+  assert.deepEqual(istemciCalc(JSON.parse(JSON.stringify(T))).st, sun.st);
+  const D = new Map(); for (const c of ['products', 'adj', 'orders', 'dowry', 'online']) for (const [id, d] of ent(T[c])) D.set(c + '/' + id, { d, v: 1 });
+  assert.deepEqual(stokDepodan(D).st, sun.st);
+});
