@@ -21,6 +21,9 @@ https.createServer({key:fs.readFileSync(F('sertifika.key')),cert:fs.readFileSync
    return J({totalPages:1,content:[]})}
  if(u.pathname.includes('/shipment-packages/'))return J({});
  if(u.pathname==='/voicesms/send'){r.setHeader('content-type','text/plain');return r.end('00 998877')}
+ // Sahte Anthropic (piyasa fiyatı araştırması): web_search aracı istenmeli; anahtar 'test-anthropic'
+ if(u.pathname==='/v1/messages'){const x=JSON.parse(b||'{}');L({anthropic:1,tools:(x.tools||[]).map(t=>t.type),istem:String(((x.messages||[])[0]||{}).content||'')});if(q.headers['x-api-key']!=='test-anthropic')return J({error:{message:'yetkisiz'}},401);
+  return J({content:[{type:'text',text:'Buldum: '+JSON.stringify({teklifler:[{site:'Mağaza A',url:'https://a.example/havlu',fiyat:'279,90 TL',baslik:'Havlu'},{site:'Mağaza B',url:'https://b.example/havlu',fiyat:'299,00',baslik:'Havlu'},{site:'Mağaza C',url:'https://c.example/havlu',fiyat:'289,00 TL',baslik:'Havlu'},{site:'Hatalı',url:'https://d.example/x',fiyat:'9.999,00',baslik:'Başka ürün'}],not:'sahte'})}]})}
  if(/\/messages$/.test(u.pathname))return J({messages:[{id:'wamid.1'}]});
  if(u.pathname==='/sms/rest/v2/send')return J({code:'00',jobid:'J1'});
  J({})})}).listen(P);

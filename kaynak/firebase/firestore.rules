@@ -106,11 +106,17 @@ service cloud.firestore {
     }
     // Ürünler: personel ekleyebilir ve düzenleyebilir ama satış fiyatını ve grup fiyatlarını değiştiremez
     match /products/{id} {
-      allow read, create: if isStaff();
+      // Online mağaza: siteye çıkarma (web, webPriceK, webBilgi.durum 'yayinda') yalnızca sahip/yönetici; personel taslak hazırlar.
+      allow read: if isStaff();
+      allow create: if isAdmin() || (isStaff() && request.resource.data.get('web', false) != true && request.resource.data.get('webPriceK', 0) == 0
+        && request.resource.data.get('webBilgi', {}).get('durum', '') != 'yayinda');
       allow update: if isAdmin() || (isStaff()
         && request.resource.data.get('priceK', 0) == resource.data.get('priceK', 0)
         && request.resource.data.get('whPriceK', 0) == resource.data.get('whPriceK', 0)
-        && request.resource.data.get('tp', null) == resource.data.get('tp', null));
+        && request.resource.data.get('tp', null) == resource.data.get('tp', null)
+        && request.resource.data.get('web', false) == resource.data.get('web', false)
+        && request.resource.data.get('webPriceK', 0) == resource.data.get('webPriceK', 0)
+        && (request.resource.data.get('webBilgi', {}).get('durum', '') == 'yayinda') == (resource.data.get('webBilgi', {}).get('durum', '') == 'yayinda'));
       allow delete: if isAdmin();
     }
 
@@ -131,6 +137,14 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin() && request.resource.data.durum in ['bekliyor', 'onaylandi', 'gonderildi', 'iptal']
         && request.resource.data.tur in ['bakim', 'beden', 'mevsim'] && !('phone' in request.resource.data) && !('tel' in request.resource.data);
+    }
+    // Vitrin asistanı onaylı örnekleri (yalnızca ürün metni; maliyet/müşteri yok) ve piyasa fiyatı araştırmaları: yalnızca sahip/yönetici.
+    match /ai_ornekler/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /piyasa/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.get('medyanK', 0) is int && request.resource.data.get('onerilenK', 0) is int;
     }
     match /firms/{id} {
       allow read: if isStaff();

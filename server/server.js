@@ -225,6 +225,7 @@ async function api(req, res, u) {
     if (p.startsWith('/api/okut/') && okutApi) return okutApi(req, res, u, se);
     if ((p.startsWith('/api/arama/') || p.startsWith('/api/ai-satis/') || p.startsWith('/api/ses/')) && aiSatisApi) return aiSatisApi(req, res, u, se);
     if (p.startsWith('/api/bakim/') && bakimApi) return bakimApi(req, res, u, se);
+    if (p.startsWith('/api/piyasa/') && piyasaApi) return piyasaApi(req, res, u, se);
     if (p.startsWith('/api/online/') && onlineApi) return onlineApi.personel(req, res, u, se);
     if (p.startsWith('/api/basvuru/') && basvuruApi) return basvuruApi(req, res, u, se);
     if ((p === '/api/kur' || p.startsWith('/api/trendyol/')) && araclarApi) return araclarApi(req, res, u, se);
@@ -320,7 +321,7 @@ async function api(req, res, u) {
   } catch (e) { log('API hatası', p, e && e.message); return send(res, 500, { error: 'internal' }); }
 }
 const PEND = new Map();
-let aiSatisApi = null, bakimApi = null, onlinePay = null;
+let aiSatisApi = null, bakimApi = null, onlinePay = null, piyasaApi = null;
 let yedekApi = null, araclarApi = null, basvuruApi = null, smsApi = null, smsGonder = null, smsCfg = null, tyApi = null, onlineApi = null, okutApi = null;
 const safeEq = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 let afterLocal = () => {}, syncState = () => ({ mode: CFG.mode }), repl = (req, res) => send(res, 404, { error: 'not-found' }), relayAI = async () => [503, { error: 'Yapay zekâ yok' }];
@@ -348,6 +349,7 @@ function handler(req, res) {
     if (u.pathname === '/api/stream' && u.searchParams.get('t')) req.__qt = u.searchParams.get('t').replace(/[^A-Za-z0-9_-]/g, '');
     return api(req, res, u);
   }
+  if (onlineApi && onlineApi.seo && /^\/(robots\.txt|sitemap\.xml|urun\/[a-z0-9-]{1,80})$/.test(u.pathname) && req.method === 'GET') { try { if (onlineApi.seo(req, res, u)) return; } catch (e) { log('SEO sayfası: ' + e.message); } } // arama motorları: robots, site haritası, ürün sayfaları
   if (u.pathname === '/' && onlineApi && onlineApi.kok(req.headers.host)) u.pathname = '/site.html'; // site alan adı: kök adreste mağaza sitesi açılır
   if (!req.socket.encrypted && !CFG.behindProxy && !isLocal(req) && SECURE) { const h = String(req.headers.host || '').replace(/:\d+$/, ''); res.writeHead(301, { Location: 'https://' + h + ':' + CFG.httpsPort + req.url }); return res.end(); }
   return stat(req, res, u);
@@ -377,5 +379,6 @@ const kilit = require('./kilit.js')({ DOCS, CFG, serverWrite, log }); // çoklu 
 require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, kilit, expose: t => { tyApi = t; }, hook: h => { araclarApi = h; } });
 require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, kilit, sms: () => smsGonder, smsCfg: () => smsCfg && smsCfg(), ty: () => tyApi, paylas: o => { onlinePay = o; }, hook: h => { onlineApi = h; } });
 require('./bakim.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, kilit, sms: () => smsGonder, online: () => onlinePay, hook: h => { bakimApi = h; } });
+require('./piyasa.js')({ DOCS, CFG, send, body, ctx, serverAudit, log, hook: h => { piyasaApi = h; } }); // piyasa fiyatı araştırması (yalnızca yönetici)
 require('./yedek.js')({ CFGFILE: process.env.MARIFA_CONFIG || path.join(ROOT, 'ayar.json'), CFG, DOCS, TOMB, DATA, BK, SURUM, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, serverWrite, serverAudit, compact, send, body, ctx, sha, safeEq, log, now, isLocal, getVer: () => VER, setDocs: (docs, tomb) => { DOCS.clear(); for (const [k, v] of Object.entries(docs)) DOCS.set(k, v); TOMB.clear(); for (const [k, v] of Object.entries(tomb || {})) TOMB.set(k, v); VER = Math.max(VER, ...[...DOCS.values()].map(x => x.v || 0), 0) + 1; compact(); }, hook: h => { yedekApi = h; } });
 module.exports = { canRead, canWrite, commit, DOCS };

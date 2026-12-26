@@ -4,7 +4,7 @@
 // Roller: owner (sahip), admin (yönetici), staff (personel), tailor (terzi), ekran (müşteri ekranı)
 module.exports = function (X) {
   const DOCS = X.DOCS, AUTH = X.AUTH; // AUTH: () => hesaplar nesnesi
-  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts', 'pur_invoices', 'cari_hareket', 'care_reminders'];
+  const ADMIN_C = ['costs', 'alerts', 'invoices', 'smap', 'payables', 'acc', 'recipes', 'expenses', 'pricelog', 'conflicts', 'pur_invoices', 'cari_hareket', 'care_reminders', 'ai_ornekler', 'piyasa'];
   // Toptan fiyat: kaynak/moduller/cari.js toptanFiyat() ile aynı kural (birim testi eşitliği denetler)
   const ISK_GRUP = { bayi: 1500, alt: 1000, ozel: 0, yok: 0 };
   const toptanFiyat = (p, f) => { const baz = (p && (p.whPriceK || p.priceK)) || 0, isk = f && f.iskBps != null && f.iskBps !== '' ? +f.iskBps : (ISK_GRUP[(f && f.grup) || 'yok'] || 0); return Math.round(baz * (10000 - Math.max(0, Math.min(9000, isk))) / 10000); };
@@ -87,8 +87,12 @@ module.exports = function (X) {
         return (A.lines || []).every(l => !(l.discK > 0) && Number.isInteger(l.unitK) && (!l.pid || l.unitK >= toptanFiyat(getB('products/' + l.pid), firma)));
       }
       case 'products':
-        if (op === 'create') return x.isStaff; if (op === 'delete') return x.isAdmin;
-        return x.isAdmin || (x.isStaff && (A.priceK || 0) === (B.priceK || 0) && (A.whPriceK || 0) === (B.whPriceK || 0) && eq(A.tp, B.tp));
+        { // online mağaza: siteye çıkarmak (web, webPriceK, webBilgi.durum 'yayinda') yalnızca sahip/yönetici; personel taslak hazırlar
+          const yay = o => !!o && (o.web === true || ((o.webBilgi || {}).durum === 'yayinda'));
+          if (op === 'create') return x.isAdmin || (x.isStaff && !yay(A) && !A.webPriceK); if (op === 'delete') return x.isAdmin;
+          return x.isAdmin || (x.isStaff && (A.priceK || 0) === (B.priceK || 0) && (A.whPriceK || 0) === (B.whPriceK || 0) && eq(A.tp, B.tp)
+            && (A.web === true) === (B.web === true) && (A.webPriceK || 0) === (B.webPriceK || 0) && (((A.webBilgi || {}).durum === 'yayinda') === ((B.webBilgi || {}).durum === 'yayinda')));
+        }
       case 'cash':
         if (op === 'delete') return x.isAdmin;
         return x.isAdmin || (x.isStaff && A.br === x.myBr() && (op === 'create' || B.br === x.myBr()));
