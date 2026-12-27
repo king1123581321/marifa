@@ -32,6 +32,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `fatura_firma` | Fatura okumada tedarikçiyi baştan seçme (Modül 61): firma listesi, yeni firma açma, son seçimin hatırlanması |
 | `fatura_devam` | Faturadan stoğa alma bağlantı kesilince yarıda kalır; “Kaldığı yerden devam et” ile tamamlanır, ürün ve stok hareketi iki kez yazılmaz |
 | `finans_cari_mobil` | Telefonda Finans sekmeleri üst üste binmez; Toptancı cari, alış faturalarından doğan borcu gösterir |
+| `personel_gorunumu` | Yönetici “Personel gözüyle bak”: maliyet ve yönetici bölümleri gizlenir; “Yöneticiye dön” geri getirir |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

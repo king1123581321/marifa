@@ -78,3 +78,21 @@ const supAgg61=supAgg;supAgg=function(){const xs=supAgg61();if(typeof tcBak!=='f
 const more61=A.more;A.more=(...a)=>{const r=more61(...a);try{const l=$('#shB .list');if(l&&!l.querySelector('a[href="#toptan"]')&&typeof TOP_PER==='function'&&TOP_PER()){
   const h='<a class="row" href="#toptan" style="color:inherit"><div class="m"><div class="t">Toptan ve cari</div><div class="d">Firmalar, alış faturası, ödeme, toptan satış</div></div><span style="color:var(--sub)">›</span></a>',fin=l.querySelector('a[href="#finans"]');
   if(fin)fin.insertAdjacentHTML('afterend',h);else l.insertAdjacentHTML('afterbegin',h)}}catch(e){}return r};
+
+/* ---------- Modül 62: "Personel gözüyle bak" (yalnızca sahip/yönetici) ----------
+   Yönetici, uygulamayı personelin göreceği haliyle dener: yetki bu cihazda geçici olarak personele düşer, yöneticiye özel kayıtlar
+   (maliyet, faturalar, fiyat geçmişi, cari, denetim kaydı…) ekrandan çekilir. Yalnızca görünümdür; giriş ve sunucu yetkisi değişmez.
+   "Yöneticiye dön" sayfayı yeniden yükler (veriler tam haliyle geri gelir). Bu görünümde yapılan satış vb. işlemler gerçektir. */
+const PG_ADMIN_C=['costs','alerts','invoices','smap','payables','acc','recipes','expenses','pricelog','audit','conflicts','pur_invoices','cari_hareket','care_reminders','ai_ornekler','piyasa','basvuru'];
+let PG_ON=false;
+A.perGor=async()=>{if(!ADMIN||PG_ON)return;if(!(await ask('Uygulamayı personelin gördüğü haliyle açalım mı? Maliyet, kâr, faturalar ve yönetici bölümleri gizlenir. Bu görünümde yaptığın satışlar gerçek kaydedilir. Geri dönmek için üstteki “Yöneticiye dön”e bas.','Personel görünümü')))return;
+  PG_ON=true;closeSheet();ADMIN=false;try{if(['owner','admin','sahip','yonetici'].includes(ROLE))ROLE='staff'}catch(e){}
+  for(const c of PG_ADMIN_C)if(S[c])S[c]={};
+  const b=document.createElement('div');b.id='pgBant';b.setAttribute('role','status');
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9999;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:#ff9f0a;color:#000;font-weight:600;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:calc(100vw - 24px)';
+  b.innerHTML='<span>👁 Personel görünümü</span><button type="button" data-a="perGorCik" style="border:0;border-radius:999px;padding:6px 12px;background:#000;color:#fff;font-weight:600;cursor:pointer">Yöneticiye dön</button>';
+  document.body.appendChild(b);location.hash='satis';schedule();toast('Şu an personelin gördüğü ekrandasın')};
+A.perGorCik=()=>{location.reload()};
+// Personel görünümündeyken yönetici kayıtları güncelleme ile geri dolmasın
+const sch62=schedule;schedule=function(...a){if(PG_ON)for(const c of PG_ADMIN_C)if(S[c]&&Object.keys(S[c]).length)S[c]={};return sch62.apply(this,a)};
+const more62=A.more;A.more=(...a)=>{const r=more62(...a);try{const l=$('#shB .list');if(l&&ADMIN&&!PG_ON&&!l.querySelector('[data-a="perGor"]'))l.insertAdjacentHTML('afterbegin','<button type="button" class="row" data-a="perGor" style="color:inherit;width:100%;text-align:left"><div class="m"><div class="t">👁 Personel gözüyle bak</div><div class="d">Uygulamayı personelin gördüğü haliyle dene</div></div><span style="color:var(--sub)">›</span></button>')}catch(e){}return r};
