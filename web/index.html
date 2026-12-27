@@ -354,7 +354,7 @@ function errMsg(e){const c=e&&e.code;return c==='quota_exceeded'?'Depolama sın�
 async function put(c,id,o){
   if(!id||id==='undefined'){toast('Kayıt kimliği eksik; işlem yapılmadı.',1);return false}
   S[c]={...S[c],[id]:{...o,id}};schedule();
-  if(MODE==='db'){try{await DB.doc(c+'/'+id).set(o)}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await DB.doc(c+'/'+id).set(o);return true}catch(e2){e=e2}}toast(errMsg(e),1);return false}}
+  if(MODE==='db'){try{await DB.doc(c+'/'+id).set(o)}catch(e){if(e&&/unavailable|resource-exhausted|deadline|aborted|rate/i.test(String(e.code||e.message||''))){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await DB.doc(c+'/'+id).set(o);return true}catch(e2){e=e2}}toast(errMsg(e),1);return false}}
   else lsSave();
   return true;
 }
@@ -1033,13 +1033,18 @@ function reviewInvoice(){
      <div class="cols"><label class="field" style="margin:0"><span>Miktar (${l.unit==='m'?'metre':'adet'})</span><input data-iv="qty" data-i="${k}" inputmode="decimal" value="${esc(q2in(l.qty,l.unit))}"></label><label class="field" style="margin:0"><span>Birim maliyet (₺)</span><input data-iv="cost" data-i="${k}" inputmode="decimal" value="${esc(nf.format(l.costK/100))}"></label>${l.pid!=='new'&&S.products[l.pid]&&costOf(l.pid)!=null&&l.costK>costOf(l.pid)?`<div class="field" style="margin:0;justify-content:flex-end;align-items:flex-start">${B('Zam +%'+Math.round((l.costK-costOf(l.pid))*1000/costOf(l.pid))/10,'b-warn')}</div>`:''}</div></div>`).join('')}</div>`,'Onayla ve stoka al',async f=>{
     const lines=INV.lines.filter(l=>!l.skip&&l.qty>0);if(!lines.length)return toast('İşlenecek satır yok.',1);
     if(dup&&!(await ask('Bu belge daha önce işlenmiş. Yine de tekrar işlensin mi?','Yine de işle',1)))return false;
-    const sup=f.sup.trim(),no=f.no.trim(),date=f.date||today(),at=nowISO();let n=0,nw=0;
-    for(const l of lines){let pid=l.pid;
-      if(pid==='new'){pid=rid();const pr=PR(),cat=l.unit==='m'?'Ev Tekstili':'Diğer';await put('products',pid,{name:l.desc||'Yeni ürün',cat,unit:l.unit==='m'?'metre':'adet',color:'',size:'',bc:l.bc&&!bcUsed(l.bc)?l.bc:newEAN(),priceK:l.costK?suggestPrice(l.costK,pr.m[cat]??40,pr.end):0,stock0:0,min:l.unit==='m'?500:2,kdv:l.kdv!==''?l.kdv:KDV(cat),at});nw++}
-      await put('adj',rid(),{pid,qty:l.qty,why:'Faturadan mal kabul'+(no?' ('+no+')':''),at,date});
+    const sup=f.sup.trim(),no=f.no.trim(),date=f.date||today(),at=nowISO();let n=lines.filter(l=>l.doneId).length,nw=INV.nw||0;
+    // Uzun faturalarda (yüzlerce kayıt) işlem yarıda kalabilir (telefon ekranı kapanır, bağlantı kopar): her satır işlenince işaretlenir,
+    // "Onayla"ya yeniden basınca kaldığı yerden sürer; aynı ürün iki kez açılmaz.
+    if(INV.calisiyor)return false;INV.calisiyor=1;const ok=$('#shOk'),yaz=t=>{if(ok)ok.textContent=t};note('Fatura işleniyor; bitene kadar bu ekrandan ayrılmayın.');try{
+    for(const l of lines){if(l.doneId)continue;let pid=l.pid;yaz('İşleniyor '+(n+1)+'/'+lines.length);
+      if(pid==='new'){pid=l.yeniId||(l.yeniId=rid());const pr=PR(),cat=l.unit==='m'?'Ev Tekstili':'Diğer';
+        if(!S.products[pid]){if(!(await put('products',pid,{name:l.desc||'Yeni ürün',cat,unit:l.unit==='m'?'metre':'adet',color:'',size:'',bc:l.bc&&!bcUsed(l.bc)?l.bc:newEAN(),priceK:l.costK?suggestPrice(l.costK,pr.m[cat]??40,pr.end):0,stock0:0,min:l.unit==='m'?500:2,kdv:l.kdv!==''?l.kdv:KDV(cat),at})))break;nw++;INV.nw=nw}}
+      if(!l.adjId){const aid=rid();if(!(await put('adj',aid,{pid,qty:l.qty,why:'Faturadan mal kabul'+(no?' ('+no+')':''),at,date})))break;l.adjId=aid}
       if(l.costK>0)await saveCost(pid,l.costK,sup,'Fatura '+no);
       if(l.code&&sup)await put('smap',smKey(sup,l.code),{pid,sup,code:l.code});
-      n++}
+      l.doneId=pid;n++}}finally{INV.calisiyor=0}
+    note('');if(n<lines.length){yaz('Kaldığı yerden devam et');toast(n+'/'+lines.length+' satır stoğa alındı; bağlantı kesildi. “Kaldığı yerden devam et”e basın, işlenenler tekrar eklenmez.',1);return false}
     await put('invoices',rid(),{sup,no,date,net:INV.net,gross:INV.gross,n,at});
     INV=null;toast(n+' satır stoka alındı'+(nw?', '+nw+' yeni ürün açıldı (fiyatlarını kontrol edin)':''));return true},'inv');
 }

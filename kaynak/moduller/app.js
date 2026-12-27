@@ -25,7 +25,7 @@ function errMsg(e){const c=e&&e.code;return c==='quota_exceeded'?'Depolama sın�
 async function put(c,id,o){
   if(!id||id==='undefined'){toast('Kayıt kimliği eksik; işlem yapılmadı.',1);return false}
   S[c]={...S[c],[id]:{...o,id}};schedule();
-  if(MODE==='db'){try{await DB.doc(c+'/'+id).set(o)}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await DB.doc(c+'/'+id).set(o);return true}catch(e2){e=e2}}toast(errMsg(e),1);return false}}
+  if(MODE==='db'){try{await DB.doc(c+'/'+id).set(o)}catch(e){if(e&&/unavailable|resource-exhausted|deadline|aborted|rate/i.test(String(e.code||e.message||''))){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await DB.doc(c+'/'+id).set(o);return true}catch(e2){e=e2}}toast(errMsg(e),1);return false}}
   else lsSave();
   return true;
 }
