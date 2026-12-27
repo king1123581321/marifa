@@ -103,3 +103,10 @@ test('online mağaza: siteye çıkarma yalnızca sahip/yönetici; ai_ornekler ve
   const y = { ...p, web: true, webBilgi: { durum: 'yayinda' } }; assert.equal(yaz('per', 'products/p9', y, { ...y, web: false }), false, 'personel yayından da kaldıramaz');
   for (const c of ['ai_ornekler', 'piyasa']) { assert.ok(K.ADMIN_C.includes(c)); for (const u of ['per', 'ter', 'ekr']) { assert.equal(oku(u, c + '/x'), false, u); assert.equal(yaz(u, c + '/x', null, { medyanK: 1, onerilenK: 1 }), false, u); } assert.equal(oku('adm', c + '/x'), true); }
 });
+
+test('maliyet yalnızca sahip/yönetici: personel, terzi ve müşteri ekranı maliyet içeren hiçbir kaydı okuyamaz/yazamaz', () => {
+  for (const c of ['costs', 'invoices', 'pur_invoices', 'pricelog', 'piyasa', 'acc', 'recipes', 'expenses', 'payables', 'cari_hareket', 'smap']) {
+    for (const u of ['per', 'ter', 'ekr']) { assert.equal(oku(u, c + '/x', { br: 'MERKEZ' }), false, u + ' okur: ' + c); assert.equal(yaz(u, c + '/x', null, { costK: 1 }), false, u + ' yazar: ' + c); }
+    assert.equal(oku('adm', c + '/x', { br: 'MERKEZ' }), true, 'yönetici okur: ' + c);
+  }
+});
