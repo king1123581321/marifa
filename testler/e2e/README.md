@@ -35,6 +35,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `personel_gorunumu` | Yönetici “Personel gözüyle bak”: maliyet ve yönetici bölümleri gizlenir; “Yöneticiye dön” geri getirir |
 | `personel_qr` | QR ile personel kaydı: davet QR, çalışan telefondan hesap açar (onay bekler), tek kullanımlık davet, rolü baştan verme, yeni hesapla giriş |
 | `kullanislik` | Bölüm gizleme/geri açma, gruplu Daha menüsü, seçilebilir alt çubuk, satışta katlanan araçlar, ürün süzgeçleri, tedarikçi kartı, Özet toptancı borcu (telefon boyutu) |
+| `piyasa_toplu` | Toplu piyasa araştırması: bütün ürünler sırayla araştırılır (429’da yeniden dener), süzgeçler, maliyetin altı seçilemez, seçilenler 10 TL’ye yukarı güncellenir, pricelog + denetim |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

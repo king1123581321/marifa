@@ -16,6 +16,7 @@ const BL_BOLUM=[ // rota, ad, grup, gizlenebilir mi
   ['perde','Perde ve dikim','urun',1],['atolye','Atölye','urun',1],
   ['ozet','Özet','para',0],['kasa','Kasa','para',1],['finans','Finans ve analiz','para',1],['toptan','Toptan ve cari','para',1],['online','Online siparişler','para',1],
   ['vitrin','Müşteri vitrini ve Instagram','magaza',1],['ayarlar','Ayarlar ve raporlar','magaza',0]];
+const BL_EK=[]; // sonraki modüllerin Daha menüsüne eklediği bağlantılar: {r,t,d,admin}
 const BL_GRUP=[['satis','Satış ve müşteri'],['urun','Ürün ve stok'],['para','Para ve cari'],['magaza','Mağaza']];
 const BL_ONERI=['vade','perde','ceyiz','atolye','katalog','ekran','transfer','teklif','demo'];
 const BL_NAV0=['satis','teklif','fiyatgor','musteriler'];
@@ -69,6 +70,7 @@ if(typeof kpEkranlar==='function'){const kpE63=kpEkranlar;kpEkranlar=function(){
 const more63=A.more;A.more=(...a)=>{const r=more63(...a);try{const l=$('#shB .list');if(!l||l.dataset.bl)return r;l.dataset.bl='1';
   const g=blGizli(),kutu={satis:[],urun:[],para:[],magaza:[]},grupOf=x=>{const h=(x.getAttribute('href')||'').slice(1),b=BL_BOLUM.find(y=>y[0]===h);return b?b[2]:'magaza'};
   if(!l.querySelector('a[href="#ozet"]')&&blAcik('ozet'))l.insertAdjacentHTML('afterbegin','<a class="row" href="#ozet" style="color:inherit"><div class="m"><div class="t">Özet</div><div class="d">Bugünkü satış, borçlar, kritik stok</div></div><span style="color:var(--sub)">›</span></a>');
+  BL_EK.forEach(e=>{if((!e.admin||ADMIN)&&R[e.r]&&!l.querySelector(`a[href="#${e.r}"]`))l.insertAdjacentHTML('beforeend',`<a class="row" href="#${e.r}" style="color:inherit"><div class="m"><div class="t">${esc(e.t)}</div><div class="d">${esc(e.d||'')}</div></div><span style="color:var(--sub)">›</span></a>`)});
   [...l.children].forEach(x=>{const h=(x.getAttribute('href')||'').slice(1);if(h&&g[h]||x.dataset.a==='demoOn'&&g.demo){x.remove();return}kutu[grupOf(x)].push(x)});
   const sira=Object.fromEntries(BL_BOLUM.map((b,i)=>[b[0],i]));
   l.innerHTML='';BL_GRUP.forEach(([k,ad])=>{const xs=kutu[k].sort((p,q)=>(sira[(p.getAttribute('href')||'').slice(1)]??99)-(sira[(q.getAttribute('href')||'').slice(1)]??99));if(!xs.length)return;
