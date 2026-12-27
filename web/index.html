@@ -186,6 +186,8 @@ const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,
 const fD=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
 const nf=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const TL=k=>nf.format((k||0)/100)+' ₺';
+/** data:/blob: adresini ağa çıkmadan Blob'a çevirir (claude.ai sayfası ve iPhone'da fetch(data:) içerik güvenliğine takılıp "Load failed" verir) */
+async function urlBlob(u){u=String(u||'');const m=u.match(/^data:([^;,]*)(;base64)?,(.*)$/s);if(m){const t=m[2]?atob(m[3]):decodeURIComponent(m[3]),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i)&255;return new Blob([a],{type:m[1]||'application/octet-stream'})}return (await fetch(u)).blob()}
 function parseTL(s){
   s=String(s??'').replace(/[₺\s]/g,'');if(!s)return 0;
   if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
@@ -2774,7 +2776,7 @@ async function fstCompute(){const b=FST.bmp;FST.seg=segment(b,FST.seed,FST.tol);
   FST.out={bed:await bedImage(FST.tile,1600,1200,FST.scale),sw:fitCanvas(FST.tile,900),cut:ok?cutout(b,FST.seg,1200):null}}
 async function fabStudio(src,opts){Object.assign(FST,{hint:opts.kind||'',kindSet:!!opts.kind,kind:opts.kind||'duz',name:opts.name||'',onUse:opts.onUse,mode:'bed',tol:20,scale:1,seed:{x:.5,y:.5},tapped:false,aiBox:null});
   sheet('Kumaş görseli',`<p class="muted">Hazırlanıyor…</p>`,null,null,'fst');FST.bmp=await toBitmap(src);
-  if(SM&&SMI&&opts.ai!==false){$('#shB').innerHTML='<p class="muted">Claude fotoğrafta düz kumaş yüzeyini arıyor…</p>';try{const r=await SM.json('Bu fotoğrafta bir kumaş topu ya da kumaş var. Etiket, karton bant, naylon, gölge ve arka plan OLMADAN yalnızca düz kumaş yüzeyinin göründüğü mümkün olan en büyük kare alanı bul. Koordinatlar görsel genişliği ve yüksekliğine göre 0–1 arası. YALNIZCA {"x":0,"y":0,"w":0,"h":0} döndür.',{images:[src instanceof Blob?src:await (await fetch(src)).blob()],modelTier:'default'});
+  if(SM&&SMI&&opts.ai!==false){$('#shB').innerHTML='<p class="muted">Claude fotoğrafta düz kumaş yüzeyini arıyor…</p>';try{const r=await SM.json('Bu fotoğrafta bir kumaş topu ya da kumaş var. Etiket, karton bant, naylon, gölge ve arka plan OLMADAN yalnızca düz kumaş yüzeyinin göründüğü mümkün olan en büyük kare alanı bul. Koordinatlar görsel genişliği ve yüksekliğine göre 0–1 arası. YALNIZCA {"x":0,"y":0,"w":0,"h":0} döndür.',{images:[src instanceof Blob?src:await urlBlob(src)],modelTier:'default'});
     if(r&&r.w>.02&&r.h>.02&&r.x>=0&&r.y>=0&&r.x+r.w<=1.01&&r.y+r.h<=1.01){FST.aiBox={x:r.x,y:r.y,w:Math.min(r.w,1-r.x),h:Math.min(r.h,1-r.y)};FST.seed={x:r.x+r.w/2,y:r.y+r.h/2}}}catch(e){}}
   await fstCompute();fstDraw()}
 function fstDraw(){const o=FST.out,src=fitCanvas(FST.bmp instanceof ImageBitmap?(()=>{const c=cvs(FST.bmp.width,FST.bmp.height);c.getContext('2d').drawImage(FST.bmp,0,0);return c})():FST.bmp,900),bx=FST.box;
@@ -4473,7 +4475,7 @@ const FAT_PROMPT=`Bu görsel bir Türk tedarikçi faturasının ya da irsaliyesi
 {"supplier":{"name":"","taxNo":""},"documentType":"FATURA veya IRSALIYE","documentNo":"","date":"YYYY-AA-GG","lines":[{"description":"","supplierCode":"","barcode":"","qty":0,"unit":"ADET veya METRE veya TOP","unitPrice":0,"vatRate":0,"lineTotal":0}],"totals":{"net":0,"vat":0,"gross":0}}
 Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). unitPrice KDV hariç birim fiyattır; yalnızca KDV dahil fiyat varsa KDV'yi düşerek hesapla. lineTotal KDV hariç satır toplamıdır. Metre ile satılan kumaşlarda unit "METRE" ve qty metre cinsindendir. Renk ve beden bilgisini description içinde bırak. Bu sayfada olmayan alanı boş metin ya da 0 bırak (toplamlar genelde son sayfadadır); ASLA tahmin edip uydurma. Fiyatsız irsaliyede fiyatları 0 bırak.`;
 A.fatOku=async b=>{if(!FAT.sayfa.length)return;b.disabled=true;const n=FAT.sayfa.length,parca=[];
-  try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await (await fetch(FAT.sayfa[i].url)).blob();
+  try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await urlBlob(FAT.sayfa[i].url);
       let r;try{r=await SM.json(FAT_PROMPT,{images:[blob],modelTier:'default'})}catch(e){r=null}
       if(r&&Array.isArray(r.lines))parca.push(r);else toast((i+1)+'. sayfa okunamadı; daha net çekip tekrar deneyin.',1)}
     if(!parca.length){b.disabled=false;b.textContent='✦ Tekrar dene';return}
@@ -6949,7 +6951,7 @@ async function vtKaydet(id,f){const p=S.products[id];if(!p)return false;const x=
   toast(ADMIN?(x.web?'Kaydedildi · sitede':'Kaydedildi'):'Onaya gönderildi');return true}
 A.vtAI=async b=>{const id=b.dataset.id,p=S.products[id];if(!p||!SM)return;b.disabled=true;const t=b.textContent;b.textContent='Yazılıyor…';
   try{const ornek=ADMIN?vals('ai_ornekler').sort((a,c)=>String(a.at).localeCompare(String(c.at))).slice(-20):[];
-    let images;if(SMI&&photo(id)){try{images=[await (await fetch(photo(id))).blob()]}catch(e){}}
+    let images;if(SMI&&photo(id)){try{images=[await urlBlob(photo(id))]}catch(e){}}
     const r=await SM.json(VT.aiIstem(p,siteAyar().stil,ornek),images?{images}:{}),w=VT.bilgiDuzelt(r,p),fm=$('#shB');if(!fm)return;
     const set=(n,v)=>{const e=fm.querySelector(`[name="${n}"]`);if(e)e.value=v};
     set('baslik',w.baslik);set('aciklama',w.aciklama);set('ozellik',w.ozellik.join('\n'));set('bakim',w.bakim);set('etiket',w.etiket.join(', '));set('seoT',w.seo.t);set('seoD',w.seo.d);set('alt',w.alt);
