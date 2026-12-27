@@ -48,7 +48,7 @@ async function vtKaydet(id,f){const p=S.products[id];if(!p)return false;const x=
   toast(ADMIN?(x.web?'Kaydedildi · sitede':'Kaydedildi'):'Onaya gönderildi');return true}
 A.vtAI=async b=>{const id=b.dataset.id,p=S.products[id];if(!p||!SM)return;b.disabled=true;const t=b.textContent;b.textContent='Yazılıyor…';
   try{const ornek=ADMIN?vals('ai_ornekler').sort((a,c)=>String(a.at).localeCompare(String(c.at))).slice(-20):[];
-    let images;if(SMI&&photo(id)){try{images=[await (await fetch(photo(id))).blob()]}catch(e){}}
+    let images;if(SMI&&photo(id)){try{images=[await urlBlob(photo(id))]}catch(e){}}
     const r=await SM.json(VT.aiIstem(p,siteAyar().stil,ornek),images?{images}:{}),w=VT.bilgiDuzelt(r,p),fm=$('#shB');if(!fm)return;
     const set=(n,v)=>{const e=fm.querySelector(`[name="${n}"]`);if(e)e.value=v};
     set('baslik',w.baslik);set('aciklama',w.aciklama);set('ozellik',w.ozellik.join('\n'));set('bakim',w.bakim);set('etiket',w.etiket.join(', '));set('seoT',w.seo.t);set('seoD',w.seo.d);set('alt',w.alt);

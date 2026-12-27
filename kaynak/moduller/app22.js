@@ -31,7 +31,7 @@ const FAT_PROMPT=`Bu görsel bir Türk tedarikçi faturasının ya da irsaliyesi
 {"supplier":{"name":"","taxNo":""},"documentType":"FATURA veya IRSALIYE","documentNo":"","date":"YYYY-AA-GG","lines":[{"description":"","supplierCode":"","barcode":"","qty":0,"unit":"ADET veya METRE veya TOP","unitPrice":0,"vatRate":0,"lineTotal":0}],"totals":{"net":0,"vat":0,"gross":0}}
 Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). unitPrice KDV hariç birim fiyattır; yalnızca KDV dahil fiyat varsa KDV'yi düşerek hesapla. lineTotal KDV hariç satır toplamıdır. Metre ile satılan kumaşlarda unit "METRE" ve qty metre cinsindendir. Renk ve beden bilgisini description içinde bırak. Bu sayfada olmayan alanı boş metin ya da 0 bırak (toplamlar genelde son sayfadadır); ASLA tahmin edip uydurma. Fiyatsız irsaliyede fiyatları 0 bırak.`;
 A.fatOku=async b=>{if(!FAT.sayfa.length)return;b.disabled=true;const n=FAT.sayfa.length,parca=[];
-  try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await (await fetch(FAT.sayfa[i].url)).blob();
+  try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await urlBlob(FAT.sayfa[i].url);
       let r;try{r=await SM.json(FAT_PROMPT,{images:[blob],modelTier:'default'})}catch(e){r=null}
       if(r&&Array.isArray(r.lines))parca.push(r);else toast((i+1)+'. sayfa okunamadı; daha net çekip tekrar deneyin.',1)}
     if(!parca.length){b.disabled=false;b.textContent='✦ Tekrar dene';return}

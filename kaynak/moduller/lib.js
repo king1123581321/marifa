@@ -5,6 +5,8 @@ const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,
 const fD=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
 const nf=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const TL=k=>nf.format((k||0)/100)+' ₺';
+/** data:/blob: adresini ağa çıkmadan Blob'a çevirir (claude.ai sayfası ve iPhone'da fetch(data:) içerik güvenliğine takılıp "Load failed" verir) */
+async function urlBlob(u){u=String(u||'');const m=u.match(/^data:([^;,]*)(;base64)?,(.*)$/s);if(m){const t=m[2]?atob(m[3]):decodeURIComponent(m[3]),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i)&255;return new Blob([a],{type:m[1]||'application/octet-stream'})}return (await fetch(u)).blob()}
 function parseTL(s){
   s=String(s??'').replace(/[₺\s]/g,'');if(!s)return 0;
   if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');

@@ -124,13 +124,13 @@ async function purKaydet(){const ed=ED;if(!ADMIN)return toast('Alış faturası 
   const ls=ed.lines.filter(l=>l.qty>0&&(l.pid||l.name));if(!ls.length)return toast('En az bir satır girin.',1);if(!ed.faturaNo?.trim())return toast('Fatura no gerekli.',1);
   const dup=CARI.mukerrer(vals('pur_invoices'),ed.firmId,ed.faturaNo,ed.ettn,ed.id);if(dup){toast('Bu fatura '+fD(dup.tarih)+' tarihinde zaten kayıtlı ('+dup.faturaNo+'). Mevcut faturaya yönlendiriliyorsunuz.',1);setTimeout(()=>purGor(dup.id),300);return false}
   ed.lines=ls;const h=edHesap(),b=tcBak(ed.firmId),yeniUrun=ls.filter(l=>!l.pid).length,isaret=ed.tip==='iade'?-1:1;
-  const ozet=`${tcAd(ed.firmId)} · ${ed.faturaNo}\n${ls.length} satır${yeniUrun?' ('+yeniUrun+' yeni ürün açılacak)':''} · stok ${ed.tip==='iade'?'azalır':'artar'}: ${ls.map(l=>(l.name||'').slice(0,24)+' '+(isaret>0?'+':'−')+fq(l.qty,l.u)).slice(0,4).join(', ')}${ls.length>4?' …':''}\n${ed.tip==='iade'?'Borcumuzdan düşülecek':'Tedarikçiye yeni borç'}: ${TL(h.totalK)} · güncel borç ${TL(b.alisBorcumuzK+isaret*h.totalK)}`;
+  const ozet=`${tcAd(ed.firmId)} · ${ed.faturaNo}\n${ls.length} satır${yeniUrun?' ('+yeniUrun+' yeni ürün açılacak)':''} · stok ${ed.tip==='iade'?'azalır':'artar'}: ${ls.map(l=>(l.name||'').slice(0,24)+' '+(isaret>0?'+':'−')+fq(l.qty,l.u)).slice(0,4).join(', ')}${ls.length>4?' …':''}${(ed.stokAtla||[]).length?' ('+ed.stokAtla.length+' ürünün stoğu Excel’den zaten girildi, yeniden eklenmez)':''}\n${ed.tip==='iade'?'Borcumuzdan düşülecek':'Tedarikçiye yeni borç'}: ${TL(h.totalK)} · güncel borç ${TL(b.alisBorcumuzK+isaret*h.totalK)}`;
   if(!(await ask(ozet,'Onayla ve kaydet')))return false;
   const id=ed.id||rid(),at=nowISO(),firm=S.firms[ed.firmId],satirlar=[];
   for(let i=0;i<ls.length;i++){const l=ls[i],r=h.satirlar[i];let pid=l.pid;
     if(!pid){pid=rid();const pr=PR(),cat=l.u==='m'?'Ev Tekstili':'Diğer',birim=Math.round(r.matrahK*(l.u==='m'?100:1)/Math.max(1,l.qty));
       await put('products',pid,{name:l.name||'Yeni ürün',cat,unit:l.u==='m'?'metre':'adet',color:'',size:'',bc:l.bc&&!bcUsed(l.bc)?l.bc:newEAN(),priceK:birim?suggestPrice(birim,pr.m[cat]??40,pr.end):0,stock0:0,min:l.u==='m'?500:2,kdv:l.kdv,at})}
-    const st0=calc().st[pid]??0;await TOP_ADJ(pid,isaret*l.qty,(ed.tip==='iade'?'Alıştan iade ':'Alış faturası ')+ed.faturaNo,'pi:'+id);
+    const st0=calc().st[pid]??0;if(!(ed.stokAtla||[]).includes(pid))await TOP_ADJ(pid,isaret*l.qty,(ed.tip==='iade'?'Alıştan iade ':'Alış faturası ')+ed.faturaNo,'pi:'+id);
     const birimNet=Math.round(r.matrahK*(l.u==='m'?100:1)/Math.max(1,l.qty));
     if(ed.tip!=='iade'&&ed.costMode!=='yok'&&birimNet>0){const eski=costOf(pid),yeni=ed.costMode==='ort'?CARI.ortalamaMaliyet(eski,Math.max(0,st0),birimNet,l.qty):birimNet;if(yeni!==eski){await saveCost(pid,yeni,firm.name,'Fatura '+ed.faturaNo);audit('Maliyet güncellendi',(l.name||'')+' · '+(eski!=null?TL(eski)+' → ':'')+TL(yeni))}}
     satirlar.push({pid,name:l.name,bc:l.bc||'',var:l.var||'',qty:l.qty,u:l.u,unitCostK:l.unitK,discK:l.discK||0,kdv:l.kdv,lineTotalK:r.totalK,newProd:!l.pid})}
