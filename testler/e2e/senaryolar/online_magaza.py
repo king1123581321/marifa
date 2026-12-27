@@ -20,7 +20,7 @@ async def senaryo(b):
       await P('products','k',{name:'Keten perdelik kumaş',cat:'Kumaş',priceK:30000,unit:'metre'});
       await P('costs','h',{costK:9137});
       await P('adj','a1',{pid:'h',qty:10,t:'in',at:t});await P('adj','a2',{pid:'k',qty:2000,t:'in',at:t});
-      const m={...__x.SET()};delete m.id;m.siteAyar={ayirtAcik:true,ayirtSaat:48,kaporaYuzde:0,guvenlikStok:1};m.piyasaOto=false;await P('settings','main',m)})()"""); await pg.wait_for_timeout(800)
+      const m={...__x.SET()};delete m.id;m.siteAyar={ayirtAcik:true,ayirtSaat:48,kaporaYuzde:0,guvenlikStok:1};m.piyasaOto=false;m.fotoOto=false;await P('settings','main',m)})()"""); await pg.wait_for_timeout(800)
     r = await api(pg, '/api/online/ayar', {'site': {'acik': True, 'satici': {'unvan': 'Asyağmur Test', 'adres': 'Arnavutköy / İstanbul', 'tel': '02120000000', 'eposta': 'info@ornek.com'}}}); bekle(not str(r).startswith('HATA'), f'site açıldı: {str(r)[:80]}')
 
     # 1) Ürün sayfası: metin + yayınla + site fiyatı

@@ -149,8 +149,12 @@ const ps58=prodSheet;prodSheet=function(id,...r){const x=ps58(id,...r);try{if(!i
   a.insertAdjacentHTML('beforeend',`<button type="button" class="btn s" data-a="pzAc" data-id="${esc(id)}">📈 Piyasa fiyatı${z&&z.medyanK?' · '+TL(z.medyanK):''}</button>`)}catch(e){}return x};
 // Yeni ürün eklenince (sahip/yönetici) arka planda araştır
 const put58=put;put=async function(c,id,o){const yeni=c==='products'&&id&&!S.products[id];const r=await put58(c,id,o);
-  if(r&&yeni&&ADMIN&&SET().piyasaOto!==false&&o&&!o.svc&&o.name)setTimeout(async()=>{const z=await pzAra(id,true);if(z&&z.n&&S.products[id])toast('📈 '+S.products[id].name+': piyasa '+TL(z.medyanK)+' ('+z.n+' satıcı) · ürün kartından tek tuşla çekebilirsiniz')},1500);
+  if(r&&yeni&&ADMIN&&SET().piyasaOto!==false&&o&&!o.svc&&o.name&&!PZ_KUYRUK.includes(id))PZ_KUYRUK.push(id);
   return r};
+// Yeni ürünler sırayla araştırılır (toplu ekleme/Excel/fatura onayında aynı anda onlarca arama başlamasın): 15 sn'de bir, dakikada en çok 4
+const PZ_KUYRUK=[];let PZ_KM=false;
+setInterval(async()=>{if(PZ_KM||!PZ_KUYRUK.length||!ADMIN||document.hidden)return;PZ_KM=true;const id=PZ_KUYRUK.shift();
+  try{if(SET().piyasaOto!==false&&S.products[id]&&!(S.piyasa&&S.piyasa[id])){const z=await pzAra(id,true);if(z&&z.n&&S.products[id]&&PZ_KUYRUK.length<3)toast('📈 '+S.products[id].name+': piyasa '+TL(z.medyanK)+' ('+z.n+' satıcı) · ürün kartından tek tuşla çekebilirsiniz')}}catch(e){}finally{PZ_KM=false}},15e3);
 
 /* ---------- Ayarlar ---------- */
 A.vtAyar=()=>{if(!ADMIN)return;const a=siteAyar(),s=a.stil||{};

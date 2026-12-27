@@ -1,6 +1,7 @@
 // Sahte dış servisler (iyzico, Trendyol, Netgsm SMS/sesli arama, WhatsApp). Yalnızca uçtan uca testler içindir.
 // Ortam: E2E_DIR (sertifika, günlük ve tetik dosyaları), E2E_MOCK_PORT (varsayılan 9444).
 const https=require('https'),fs=require('fs'),crypto=require('crypto'),path=require('path');
+const FOTO_JPG='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCzRRRXin0QUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB/9k=';
 const D=process.env.E2E_DIR||'/tmp/marifa-e2e',P=+(process.env.E2E_MOCK_PORT||9444),F=n=>path.join(D,n);
 const L=o=>fs.appendFileSync(F('sahte.log'),JSON.stringify(o)+'\n');
 let CB='',INIT=null,tyVerildi=false;const SEC='test-secret';
@@ -22,7 +23,9 @@ https.createServer({key:fs.readFileSync(F('sertifika.key')),cert:fs.readFileSync
  if(u.pathname.includes('/shipment-packages/'))return J({});
  if(u.pathname==='/voicesms/send'){r.setHeader('content-type','text/plain');return r.end('00 998877')}
  // Sahte Anthropic (piyasa fiyatı araştırması): web_search aracı istenmeli; anahtar 'test-anthropic'
+ if(/^\/foto[12]\.jpg$/.test(u.pathname)){r.writeHead(200,{'content-type':'image/jpeg'});return r.end(Buffer.from(FOTO_JPG,'base64'))}
  if(u.pathname==='/v1/messages'){const x=JSON.parse(b||'{}');L({anthropic:1,tools:(x.tools||[]).map(t=>t.type),istem:String(((x.messages||[])[0]||{}).content||'')});if(q.headers['x-api-key']!=='test-anthropic')return J({error:{message:'yetkisiz'}},401);
+  if(/^FOTOĞRAF ARA/.test(String(((x.messages||[])[0]||{}).content||'')))return J({content:[{type:'text',text:JSON.stringify({gorseller:[{gorsel:'https://localhost:'+P+'/foto1.jpg',sayfa:'https://a.example/urun',site:'Mağaza A',baslik:'Ürün A'},{gorsel:'https://localhost:'+P+'/foto2.jpg',sayfa:'https://b.example/urun',site:'Mağaza B',baslik:'Ürün B'},{gorsel:'https://localhost:'+P+'/yok.html',site:'Kırık'},{gorsel:'http://localhost:'+P+'/foto1.jpg',site:'Düz http'}],not:'deneme'})}]});
   return J({content:[{type:'text',text:'Buldum: '+JSON.stringify({teklifler:[{site:'Mağaza A',url:'https://a.example/havlu',fiyat:'279,90 TL',baslik:'Havlu'},{site:'Mağaza B',url:'https://b.example/havlu',fiyat:'299,00',baslik:'Havlu'},{site:'Mağaza C',url:'https://c.example/havlu',fiyat:'289,00 TL',baslik:'Havlu'},{site:'Hatalı',url:'https://d.example/x',fiyat:'9.999,00',baslik:'Başka ürün'}],not:'sahte'})}]})}
  if(/\/messages$/.test(u.pathname))return J({messages:[{id:'wamid.1'}]});
  if(u.pathname==='/sms/rest/v2/send')return J({code:'00',jobid:'J1'});
