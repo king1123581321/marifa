@@ -114,7 +114,9 @@ main{padding:0 32px 48px;max-width:1240px;width:100%}
  .seg{display:inline-flex;background:var(--fill);border-radius:12px;padding:3px;gap:2px;max-width:100%;overflow-x:auto}
  .seg button{min-height:38px;padding:0 14px;border:0;border-radius:10px;background:none;font-weight:500;font-size:14.5px;white-space:nowrap;cursor:pointer;transition:background .25s var(--ease)}
  .seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
- .seg.w{display:flex}.seg.w button{flex:1}
+ .seg.w{display:flex}.seg.w button{flex:1 0 auto}
+  /* Dar ekranda sekmeler sıkışıp üst üste binmesin: küçülmez, yatay kaydırılır */
+  .seg{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.seg::-webkit-scrollbar{display:none}.seg button{flex:0 0 auto}
  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
  .field>span{font-size:13.5px;color:var(--sub);font-weight:500}
  input,select,textarea{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid transparent;background:var(--fill);font-size:16px}

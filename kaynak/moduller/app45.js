@@ -65,3 +65,11 @@ async function ftFirmaAl(){const s=$('#fatFirma');if(!s||!ADMIN)return true;cons
   else if(v&&S.firms[v]){TOP_OKU={firmId:v};FT_SON=v}else{TOP_OKU=null;FT_SON=''}
   try{localStorage.setItem('marifa.fatFirma',FT_SON)}catch(e){}return true}
 for(const k of ['fatOku','ocrOku']){const o=A[k];if(typeof o==='function')A[k]=async(...a)=>{if(!(await ftFirmaAl()))return;return o(...a)}}
+
+/* ---------- Finans › Toptancı cari: alış faturaları (Toptan ve cari, CARI.bakiye) borca yansısın ----------
+   Eski özet yalnızca çek/senet/vadeli fatura kayıtlarına (payables) bakıyordu; Toptan ve cari'deki onaylı alış faturaları "Borç yok" görünüyordu. */
+const supAgg61=supAgg;supAgg=function(){const xs=supAgg61();if(typeof tcBak!=='function')return xs;const by=new Map(xs.map(x=>[String(x.name).trim().toLocaleLowerCase('tr'),x]));
+  for(const f of vals('firms')){if(f.rol==='musteri')continue;const b=tcBak(f.id);if(!b.alisK&&!b.odenenK&&!b.alisIadeK)continue;const key=String(f.name||'').trim().toLocaleLowerCase('tr');let x=by.get(key);
+    if(!x){x={name:f.name||'Firma',inv:b.alisK,invN:vals('pur_invoices').filter(p=>p.firmId===f.id&&p.durum==='onayli'&&p.tip!=='iade').length,pay:0,open:0,last:''};xs.push(x);by.set(key,x)}
+    x.pay+=b.odenenK;x.open+=Math.max(0,b.alisBorcumuzK);x.firmId=f.id}
+  return xs.sort((a,b)=>b.open-a.open||b.inv-a.inv)};
