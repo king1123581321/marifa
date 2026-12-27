@@ -33,6 +33,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `fatura_devam` | Faturadan stoğa alma bağlantı kesilince yarıda kalır; “Kaldığı yerden devam et” ile tamamlanır, ürün ve stok hareketi iki kez yazılmaz |
 | `finans_cari_mobil` | Telefonda Finans sekmeleri üst üste binmez; Toptancı cari, alış faturalarından doğan borcu gösterir |
 | `personel_gorunumu` | Yönetici “Personel gözüyle bak”: maliyet ve yönetici bölümleri gizlenir; “Yöneticiye dön” geri getirir |
+| `personel_qr` | QR ile personel kaydı: davet QR, çalışan telefondan hesap açar (onay bekler), tek kullanımlık davet, rolü baştan verme, yeni hesapla giriş |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

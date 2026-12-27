@@ -228,6 +228,7 @@ async function api(req, res, u) {
     if (p.startsWith('/api/piyasa/') && piyasaApi) return piyasaApi(req, res, u, se);
     if (p.startsWith('/api/online/') && onlineApi) return onlineApi.personel(req, res, u, se);
     if (p.startsWith('/api/basvuru/') && basvuruApi) return basvuruApi(req, res, u, se);
+    if (p.startsWith('/api/katil/') && katilApi) return katilApi(req, res, u, se);
     if ((p === '/api/kur' || p.startsWith('/api/trendyol/')) && araclarApi) return araclarApi(req, res, u, se);
     if ((p.startsWith('/api/yedek/') || p.startsWith('/api/drive/') || p.startsWith('/api/guncelleme/')) && yedekApi) return yedekApi(req, res, u, se);
     if (p === '/api/surum' && M === 'GET') return send(res, 200, { v: SURUM, mode: CFG.mode });
@@ -306,11 +307,8 @@ async function api(req, res, u) {
       const b = await body(req, 4096);
       if (p === '/api/kullanici/liste') return send(res, 200, { users: Object.fromEntries(Object.entries(AUTH.users).map(([k, v]) => [k, { email: v.email, disabled: !!v.disabled, mfa: !!(v.totp && v.totp.on), owner: !!v.owner }])) });
       if (p === '/api/kullanici/ekle') {
-        const email = String(b.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(email)) return send(res, 400, { error: 'Geçerli bir e-posta (kullanıcı adı) yazın' });
-        if (byEmail(email)) return send(res, 400, { error: 'Bu e-posta zaten kayıtlı' }); if (pwWeak(b.password)) return send(res, 400, { error: 'Şifre en az 10 karakter olmalı, harf ve rakam içermeli' });
-        const uid = 'U' + crypto.randomBytes(8).toString('hex'), au = { email, at: now(), by: se.uid }; setPw(au, b.password); AUTH.users[uid] = au; saveAuth();
-        serverWrite('users/' + uid, { role: 'none', email, name: String(b.name || email.split('@')[0]).slice(0, 60), at: now() });
-        serverAudit('Kullanıcı hesabı açıldı', email, se.uid, se.email); return send(res, 200, { ok: true, uid });
+        let r; try { r = hesapAc(b.email, b.password, b.name, se.uid); } catch (e) { return send(res, 400, { error: e.message }); }
+        serverAudit('Kullanıcı hesabı açıldı', r.email, se.uid, se.email); return send(res, 200, { ok: true, uid: r.uid });
       }
       const au = AUTH.users[b.uid]; if (!au || b.uid === se.uid) return send(res, 400, { error: 'Geçersiz kullanıcı' }); if (au.owner && !x.isOwner) return send(res, 403, { error: 'Yetkiniz yok' });
       if (p === '/api/kullanici/sifre') { if (pwWeak(b.password)) return send(res, 400, { error: 'Şifre en az 10 karakter olmalı, harf ve rakam içermeli' }); setPw(au, b.password); au.pwAt = Date.now(); saveAuth(); killSessions(b.uid); serverAudit('Kullanıcı şifresi sıfırlandı', au.email, se.uid, se.email); return send(res, 200, { ok: true }); }
@@ -322,6 +320,15 @@ async function api(req, res, u) {
 }
 const PEND = new Map();
 let aiSatisApi = null, bakimApi = null, onlinePay = null, piyasaApi = null;
+/** Yeni kullanıcı hesabı (rolsüz: 'none'; yönetici rol verince girer). Hesap aç ve QR ile personel kaydı ortak kullanır. */
+function hesapAc(email0, password, name, by, ek) {
+  const email = String(email0 || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Geçerli bir e-posta (kullanıcı adı) yazın');
+  if (byEmail(email)) throw new Error('Bu e-posta zaten kayıtlı'); if (pwWeak(password)) throw new Error('Şifre en az 10 karakter olmalı, harf ve rakam içermeli');
+  const uid = 'U' + crypto.randomBytes(8).toString('hex'), au = { email, at: now(), by }; setPw(au, password); AUTH.users[uid] = au; saveAuth();
+  serverWrite('users/' + uid, { role: 'none', email, name: String(name || email.split('@')[0]).slice(0, 60), at: now(), ...(ek || {}) });
+  return { uid, email };
+}
+let katilApi = null;
 let yedekApi = null, araclarApi = null, basvuruApi = null, smsApi = null, smsGonder = null, smsCfg = null, tyApi = null, onlineApi = null, okutApi = null;
 const safeEq = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 let afterLocal = () => {}, syncState = () => ({ mode: CFG.mode }), repl = (req, res) => send(res, 404, { error: 'not-found' }), relayAI = async () => [503, { error: 'Yapay zekâ yok' }];
@@ -375,6 +382,7 @@ require('./sms.js')({ DATA, DOCS, send, body, ctx, serverAudit, expose: (f, c) =
 require('./ai_satis.js')({ DOCS, DATA, CFG, send, body, ctx, serverAudit, log, dinle: f => YAZ_DINLE.push(f), hook: h => { aiSatisApi = h; } });
 require('./okut.js')({ DOCS, CFG, send, body, ctx, serverAudit, secure: () => !!SECURE, hook: h => { okutApi = h; } });
 require('./basvuru.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, secure: () => !!SECURE, hook: h => { basvuruApi = h; } });
+require('./katil.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, hesapAc, mode: () => CFG.mode, secure: () => !!SECURE, hook: h => { katilApi = h; } }); // QR ile personel kaydı
 const kilit = require('./kilit.js')({ DOCS, CFG, serverWrite, log }); // çoklu sunucu koruması
 require('./araclar.js')({ DOCS, DATA, send, body, ctx, serverAudit, log, kilit, expose: t => { tyApi = t; }, hook: h => { araclarApi = h; } });
 require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, kilit, sms: () => smsGonder, smsCfg: () => smsCfg && smsCfg(), ty: () => tyApi, paylas: o => { onlinePay = o; }, hook: h => { onlineApi = h; } });

@@ -32,7 +32,7 @@ code = '\n{\n' + '\n'.join(mods) + '\n\n' + fb + '\n' + R(Y+'yerel.js') + '\n' +
 html = R(M+'fbhead.html') + '<script src="yerel-sdk.js"></script><script src="yerel-config.js"></script>\n<script>' + code + '</script>\n</body></html>\n'
 os.makedirs(W, exist_ok=True); wr(W+'index.html', html); check(html, 'web')
 for f in ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'pub.js']: shutil.copy(FP+f, W+f)
-for f in ['yerel-sdk.js', 'yerel-config.js', 'sw.js', 'favicon.ico', 'basvuru.html', 'basvuru.js', 'imza.html', 'imza.js', 'site.html', 'site.js', 'okut.html', 'okut.js']: shutil.copy(Y+f, W+f)
+for f in ['yerel-sdk.js', 'yerel-config.js', 'sw.js', 'favicon.ico', 'basvuru.html', 'basvuru.js', 'imza.html', 'imza.js', 'site.html', 'site.js', 'okut.html', 'okut.js', 'personel.html', 'personel.js']: shutil.copy(Y+f, W+f)
 for f in ['vitrin.html', 'fiyat.html']:
     s = re.sub(r'(<script src="https://www\.gstatic\.com/[^"]+"></script>)+', '<script src="yerel-sdk.js"></script>', R(FP+f), count=1).replace('firebase-config.js', 'yerel-config.js')
     assert 'gstatic' not in s; wr(W+f, s)
