@@ -38,7 +38,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `piyasa_toplu` | Toplu piyasa araştırması: bütün ürünler sırayla araştırılır (429’da yeniden dener), süzgeçler, maliyetin altı seçilemez, seçilenler 10 TL’ye yukarı güncellenir, pricelog + denetim |
 | `urun_foto` | Ürün fotoğrafları: eksik uyarısı, internette bul (http/görsel olmayan aday atılır), onaysız siteye gitmez, seçilen aday ürün fotoğrafı olur, galeriden ekleme, denetim kaydı |
 | `foto_studyo` | Fotoğraf stüdyosu: sahip Gemini anahtarını girer (maskeli, denetim kaydında anahtar yok), iyileştirme + 5 açı, seçilenler galeriye, galeri istemciye eşitlenmez, site açıları ve yapay zekâ notunu gösterir, oturumsuz istek reddedilir |
-| `site_vitrin` | İnternet sitesi vitrini: karşılama + güven şeridi, WhatsApp, Türkçe harf duyarsız arama, sıralama, stokta süzgeci, favoriler, adet seçimi, paylaşılabilir ürün adresi, benzer ürünler, son baktıklarınız |
+| `site_vitrin` | İnternet sitesi vitrini (perde hesaplayıcı 300 cm → 6,5 m, ürün akışı feed.xml maliyetsiz): karşılama + güven şeridi, WhatsApp, Türkçe harf duyarsız arama, sıralama, stokta süzgeci, favoriler, adet seçimi, paylaşılabilir ürün adresi, benzer ürünler, son baktıklarınız |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

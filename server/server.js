@@ -358,7 +358,7 @@ function handler(req, res) {
     if (u.pathname === '/api/stream' && u.searchParams.get('t')) req.__qt = u.searchParams.get('t').replace(/[^A-Za-z0-9_-]/g, '');
     return api(req, res, u);
   }
-  if (onlineApi && onlineApi.seo && /^\/(robots\.txt|sitemap\.xml|urun\/[a-z0-9-]{1,80})$/.test(u.pathname) && req.method === 'GET') { try { if (onlineApi.seo(req, res, u)) return; } catch (e) { log('SEO sayfası: ' + e.message); } } // arama motorları: robots, site haritası, ürün sayfaları
+  if (onlineApi && onlineApi.seo && /^\/(robots\.txt|sitemap\.xml|feed\.xml|urun\/[a-z0-9-]{1,80})$/.test(u.pathname) && req.method === 'GET') { try { if (onlineApi.seo(req, res, u)) return; } catch (e) { log('SEO sayfası: ' + e.message); } } // arama motorları: robots, site haritası, ürün sayfaları
   if (u.pathname === '/' && onlineApi && onlineApi.kok(req.headers.host)) u.pathname = '/site.html'; // site alan adı: kök adreste mağaza sitesi açılır
   if (!req.socket.encrypted && !CFG.behindProxy && !isLocal(req) && SECURE) { const h = String(req.headers.host || '').replace(/:\d+$/, ''); res.writeHead(301, { Location: 'https://' + h + ':' + CFG.httpsPort + req.url }); return res.end(); }
   return stat(req, res, u);
