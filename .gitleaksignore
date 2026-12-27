@@ -1,2 +1,4 @@
 # Test dosyasındaki sahte Meilisearch anahtarı (gerçek sır değil)
 5689e3cec501aaccbaae1a7ec8101740547ea55c:testler/birim/arama.test.js:generic-api-key:104
+# QR personel testindeki deneme şifresi (gerçek sır değil; sonraki sürümde rastgele üretiliyor)
+0e0356d05b22b9a1757d9cecb25dd5b5c9773835:testler/e2e/senaryolar/personel_qr.py:generic-api-key:34

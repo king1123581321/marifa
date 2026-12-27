@@ -1,3 +1,5 @@
+import secrets
+SIFRE = 'T' + secrets.token_hex(8) + 'a1'  # her koşuda rastgele deneme şifresi
 """QR ile personel kaydı: yönetici davet QR'ı açar, çalışan telefondan hesabını açar ("Onay bekliyor"), davet tek kullanımlık; rolü baştan verme seçeneği."""
 from ortak import *
 import json
@@ -8,7 +10,7 @@ async def davet(pg, dogrudan=False):
     return await pg.locator('#shB details input').input_value()
 async def kayit(ctx, url, ad, ep):
     tp = await ctx.new_page(); await tp.goto(url.replace(url.split('/personel.html')[0], U.rstrip('/'))); await tp.wait_for_selector('#f:not(.hide)', timeout=8000)
-    await tp.fill('[name=ad]', ad); await tp.fill('[name=eposta]', ep); await tp.fill('[name=sifre]', 'GucluSifre123'); await tp.fill('[name=sifre2]', 'GucluSifre123')
+    await tp.fill('[name=ad]', ad); await tp.fill('[name=eposta]', ep); await tp.fill('[name=sifre]', SIFRE); await tp.fill('[name=sifre2]', SIFRE)
     await tp.click('#gb'); await tp.wait_for_timeout(600); hata = await tp.locator('#err').inner_text()
     await tp.check('[name=kvkk]'); await tp.click('#gb'); await tp.wait_for_selector('#ok:not(.hide)', timeout=8000)
     return tp, hata
@@ -31,7 +33,7 @@ async def senaryo(b):
     url2 = await davet(pg, True); tp3, _ = await kayit(ctx2, url2, 'Mehmet Kaya', 'mehmet@magaza.local'); await pg.wait_for_timeout(2500)
     u = json.loads(await E("JSON.stringify(Object.values(__x.S.users).find(u=>u.email==='mehmet@magaza.local')||null)"))
     bekle(u and u['role'] == 'staff', f'“Onayımı beklemesin” seçilince rol baştan Personel: {u and u["role"]}')
-    st = await tp3.evaluate("fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-MRF':'1'},body:JSON.stringify({email:'mehmet@magaza.local',password:'GucluSifre123'})}).then(r=>r.status)")
+    st = await tp3.evaluate("fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-MRF':'1'},body:JSON.stringify({email:'mehmet@magaza.local',password:'"+SIFRE+"'})}).then(r=>r.status)")
     bekle(st == 200, f'yeni personel kendi şifresiyle giriş yapabiliyor: {st}')
     bekle(not errs, 'sayfa hatası yok: ' + '; '.join(errs[:3]))
 calistir(senaryo)
