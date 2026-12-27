@@ -19,6 +19,8 @@ T=$(mktemp -d); curl -fsSL "$URL" -o $T/p.tgz; mkdir $T/p; tar -xzf $T/p.tgz -C 
 B=$APP/onceki; rm -rf $B; mkdir -p $B; cp -a $APP/*.js $APP/surum.json $APP/csp.txt $B/ 2>/dev/null || true; cp -a $APP/public $B/public
 cp $T/p/*.js $T/p/surum.json $T/p/csp.txt $APP/; rm -rf $APP/public; cp -a $T/p/public $APP/public; cp $T/p/guncelle.sh $APP/guncelle.sh 2>/dev/null || true
 chown -R marifa:marifa $APP/public $APP/*.js $APP/surum.json $APP/csp.txt
+# Eski kurulumlar: ağ arayüzü okunabilsin (AF_NETLINK)
+grep -q 'AF_NETLINK' /etc/systemd/system/marifa.service || { sed -i 's/^RestrictAddressFamilies=.*/RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK/' /etc/systemd/system/marifa.service; systemctl daemon-reload; }
 systemctl restart marifa; ok=0
 for i in $(seq 1 20); do sleep 3; if curl -fsS http://127.0.0.1:8080/api/surum | grep -q "\"$NEW\""; then ok=1; break; fi; done
 if [ "$ok" != "1" ]; then

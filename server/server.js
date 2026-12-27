@@ -375,7 +375,7 @@ if (fs.existsSync(pfx)) {
 }
 // Sertifika yoksa: yalnızca bu bilgisayardan erişilir (ağdan erişim kapalı)
 http.createServer(handler).listen(CFG.httpPort, CFG.bind || (SECURE ? '0.0.0.0' : '127.0.0.1'));
-const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+const ips = Object.values((() => { try { return os.networkInterfaces(); } catch (e) { return {}; } })()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 log('MARİFA hazır.');
 log('Bu bilgisayarda:  http://localhost:' + CFG.httpPort);
 if (SECURE) ips.forEach(ip => log('Telefon/tablet:   https://' + ip + ':' + CFG.httpsPort));

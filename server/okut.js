@@ -13,7 +13,8 @@ module.exports = function (X) {
   function adresler() {
     const port = CFG.httpsPort || 8443, out = [];
     if (CFG.publicUrl) out.push(String(CFG.publicUrl).replace(/\/+$/, ''));
-    for (const i of Object.values(os.networkInterfaces()).flat()) if (i && i.family === 'IPv4' && !i.internal) out.push('https://' + i.address + ':' + port);
+    let NI = {}; try { NI = os.networkInterfaces(); } catch (e) {} // kısıtlı systemd ortamında ağ arayüzleri okunamayabilir
+    for (const i of Object.values(NI).flat()) if (i && i.family === 'IPv4' && !i.internal) out.push('https://' + i.address + ':' + port);
     return out;
   }
   function urunBul(kod) {
