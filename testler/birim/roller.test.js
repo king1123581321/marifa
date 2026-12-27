@@ -110,3 +110,10 @@ test('maliyet yalnızca sahip/yönetici: personel, terzi ve müşteri ekranı ma
     assert.equal(oku('adm', c + '/x', { br: 'MERKEZ' }), true, 'yönetici okur: ' + c);
   }
 });
+
+test('galeri (fotoğraf stüdyosu): yalnızca sunucu okur/yazar, hiçbir istemciye eşitlenmez', () => {
+  for (const u of ['own', 'adm', 'per', 'ter', 'ekr']) {
+    assert.equal(oku(u, 'galeri/p1', { ana: 'x' }), false, u + ' galeri okumamalı');
+    assert.equal(yaz(u, 'galeri/p1', null, { ana: 'x' }), false, u + ' galeri yazmamalı');
+  }
+});

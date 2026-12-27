@@ -227,6 +227,7 @@ async function api(req, res, u) {
     if (p.startsWith('/api/bakim/') && bakimApi) return bakimApi(req, res, u, se);
     if (p.startsWith('/api/piyasa/') && piyasaApi) return piyasaApi(req, res, u, se);
     if (p.startsWith('/api/foto/') && fotoApi) return fotoApi(req, res, u, se);
+    if ((p.startsWith('/api/studyo/') || p === '/api/anahtar') && studyoApi) return studyoApi(req, res, u, se);
     if (p.startsWith('/api/online/') && onlineApi) return onlineApi.personel(req, res, u, se);
     if (p.startsWith('/api/basvuru/') && basvuruApi) return basvuruApi(req, res, u, se);
     if (p.startsWith('/api/katil/') && katilApi) return katilApi(req, res, u, se);
@@ -320,7 +321,7 @@ async function api(req, res, u) {
   } catch (e) { log('API hatası', p, e && e.message); return send(res, 500, { error: 'internal' }); }
 }
 const PEND = new Map();
-let aiSatisApi = null, bakimApi = null, onlinePay = null, piyasaApi = null, fotoApi = null;
+let aiSatisApi = null, bakimApi = null, onlinePay = null, piyasaApi = null, fotoApi = null, studyoApi = null;
 /** Yeni kullanıcı hesabı (rolsüz: 'none'; yönetici rol verince girer). Hesap aç ve QR ile personel kaydı ortak kullanır. */
 function hesapAc(email0, password, name, by, ek) {
   const email = String(email0 || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Geçerli bir e-posta (kullanıcı adı) yazın');
@@ -390,5 +391,6 @@ require('./online.js')({ DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAu
 require('./bakim.js')({ DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log, kilit, sms: () => smsGonder, online: () => onlinePay, hook: h => { bakimApi = h; } });
 require('./piyasa.js')({ DOCS, CFG, send, body, ctx, serverAudit, log, hook: h => { piyasaApi = h; } }); // piyasa fiyatı araştırması (yalnızca yönetici)
 require('./foto.js')({ DOCS, CFG, send, body, ctx, serverAudit, log, hook: h => { fotoApi = h; } }); // ürün fotoğrafı bulma (yalnızca yönetici; seçilen aday onayla kaydedilir)
+require('./studyo.js')({ DOCS, DATA, CFG, send, body, ctx, serverAudit, serverWrite, log, hook: h => { studyoApi = h; } }); // anahtarlar (yalnızca sahip) + fotoğraf stüdyosu ve galeri (yalnızca yönetici)
 require('./yedek.js')({ CFGFILE: process.env.MARIFA_CONFIG || path.join(ROOT, 'ayar.json'), CFG, DOCS, TOMB, DATA, BK, SURUM, AUTH: () => AUTH, setAuth: a => { AUTH = a; writeAtomic(AUTHF, JSON.stringify(AUTH, null, 1)); }, serverWrite, serverAudit, compact, send, body, ctx, sha, safeEq, log, now, isLocal, getVer: () => VER, setDocs: (docs, tomb) => { DOCS.clear(); for (const [k, v] of Object.entries(docs)) DOCS.set(k, v); TOMB.clear(); for (const [k, v] of Object.entries(tomb || {})) TOMB.set(k, v); VER = Math.max(VER, ...[...DOCS.values()].map(x => x.v || 0), 0) + 1; compact(); }, hook: h => { yedekApi = h; } });
 module.exports = { canRead, canWrite, commit, DOCS };

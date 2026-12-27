@@ -5,6 +5,7 @@
 const fs = require('fs'), path = require('path'), https = require('https'), http = require('http'), crypto = require('crypto');
 
 module.exports = function (X) {
+  const galeri = id => { const g = DOCS.get('galeri/' + id); return g && g.d && (g.d.ana || (g.d.acilar || []).length) ? g : null; };
   const { DATA, DOCS, CFG, send, body, ctx, serverWrite, serverAudit, log } = X;
   const KL = X.kilit, { hataTR } = require('./hata.js');
   const F = path.join(DATA, 'online.json');
@@ -269,12 +270,14 @@ module.exports = function (X) {
       const st = stoklar(), out = [];
       const g = SA().guvenlikStok;
       for (const [id, pr] of col('products')) if (satilir(pr)) { const f = DOCS.get('photos/' + id), wb = pr.webBilgi || {}, u = VT.birim(pr), ks = VT.gorunenStok(st[id], pr, g);
-        out.push({ id, n: temiz(wb.baslik || pr.name, 120), v: varyant(pr), cat: pr.cat || '', p: VT.siteFiyatK(pr), u, stok: Math.min(u === 'm' ? 5000 : 99, ks), acik: temiz(wb.aciklama || pr.webAcik, 600), oz: (wb.ozellik || []).slice(0, 8).map(x => temiz(x, 90)), bk: temiz(wb.bakim, 200), slug: wb.slug || '', et: (wb.etiket || []).slice(0, 8).map(x => temiz(x, 30)), alt: temiz(wb.alt || pr.name, 120), img: f && f.d && f.d.img ? '/api/site/foto/' + id + '?v=' + f.v : '' }); }
+        out.push({ id, n: temiz(wb.baslik || pr.name, 120), v: varyant(pr), cat: pr.cat || '', p: VT.siteFiyatK(pr), u, stok: Math.min(u === 'm' ? 5000 : 99, ks), acik: temiz(wb.aciklama || pr.webAcik, 600), oz: (wb.ozellik || []).slice(0, 8).map(x => temiz(x, 90)), bk: temiz(wb.bakim, 200), slug: wb.slug || '', et: (wb.etiket || []).slice(0, 8).map(x => temiz(x, 30)), alt: temiz(wb.alt || pr.name, 120), img: f && f.d && f.d.img ? '/api/site/foto/' + id + '?v=' + (galeri(id) ? galeri(id).v : f.v) : '', gal: galeri(id) ? (galeri(id).d.acilar || []).slice(0, 8).map((_, i) => '/api/site/foto/' + id + '/' + (i + 1) + '?v=' + galeri(id).v) : [] }); }
       out.sort((a, b) => a.n.localeCompare(b.n, 'tr')); return send(res, 200, { urunler: out });
     }
-    const fm = p.match(/^\/api\/site\/foto\/([A-Za-z0-9_\-]{1,80})$/);
+    const fm = p.match(/^\/api\/site\/foto\/([A-Za-z0-9_\-]{1,80})(?:\/([1-8]))?$/);
     if (fm && M === 'GET') {
-      const pr = (DOCS.get('products/' + fm[1]) || {}).d, f = (DOCS.get('photos/' + fm[1]) || {}).d, m = f && String(f.img || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+      // Fotoğraf stüdyosu galerisi varsa: ana fotoğraf yüksek çözünürlüklü sürüm, /1../8 açı fotoğrafları (galeri/<pid>, yalnızca sunucuda)
+      const g = galeri(fm[1]), gd = g ? g.d : {}, kaynak = fm[2] ? (gd.acilar || [])[+fm[2] - 1] : gd.ana || ((DOCS.get('photos/' + fm[1]) || {}).d || {}).img;
+      const pr = (DOCS.get('products/' + fm[1]) || {}).d, m = String(kaynak || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
       if (!satilir(pr) || !m) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); return res.end(Buffer.from(m[2], 'base64'));
     }

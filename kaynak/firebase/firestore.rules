@@ -70,6 +70,10 @@ service cloud.firestore {
         || (isTailor() && keysOnly(['tnot', 'tnotAt', 'tnotBy']) && request.resource.data.tnotBy == request.auth.uid
           && request.resource.data.tnot is string && request.resource.data.tnot.size() <= 1000);
     }
+    // Ürün galerisi (yüksek çözünürlük, fotoğraf stüdyosu): yalnızca yerel/bulut sunucuda; Firebase sürümünde kapalı
+    match /galeri/{id} {
+      allow read, write: if false;
+    }
     match /photos/{id} {
       allow read: if isStaff() || isTailor() || isScreen();
       allow create, update: if isStaff();

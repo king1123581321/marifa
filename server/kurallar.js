@@ -30,6 +30,7 @@ module.exports = function (X) {
     if (c === 'audit') return x.isAdmin;
     if (c === 'wjobs') return x.isStaff || x.isTailor;
     if (c === 'photos') return x.isStaff || x.isTailor || x.isScreen;
+    if (c === 'galeri') return false; // yüksek çözünürlüklü ürün galerisi: yalnızca sunucu (studyo.js) okur/yazar, istemcilere eşitlenmez
     if (c === 'leases') return x.isStaff;
     if (c === 'basvuru') return x.isStaff;
     if (c === 'online') return x.isStaff; // yalnızca sunucu yazar (online.js)
@@ -63,6 +64,7 @@ module.exports = function (X) {
           || (x.isTailor && onlyKeys(B, A, ['tnot', 'tnotAt', 'tnotBy']) && A.tnotBy === se.uid && typeof A.tnot === 'string' && A.tnot.length <= 1000); // terzi notu (sesli dikte)
         return x.isStaff;
       case 'photos': return op === 'delete' ? x.isAdmin : x.isStaff;
+      case 'galeri': return false; // yalnızca sunucu yazar (/api/studyo/galeri, yönetici)
       case 'leases': return x.isStaff;
       case 'basvuru': return x.isStaff && op !== 'create' && (op === 'delete' || onlyKeys(B, A, ['st', 'cid', 'form']));
       case 'pub': return x.isAdmin;

@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s), app = $('#app');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TL = k => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format((k || 0) / 100);
-  const okImg = s => typeof s === 'string' && /^\/api\/site\/foto\/[A-Za-z0-9_\-]+\?v=\d+$/.test(s);
+  const okImg = s => typeof s === 'string' && /^\/api\/site\/foto\/[A-Za-z0-9_\-]+(\/[1-8])?\?v=\d+$/.test(s);
   let BILGI = null, URUN = [], Q = '', KAT = '', SEPET = {}, PANEL = '', SECILI = '', HATA = '', GONDER = false, FORM = {};
   try { SEPET = JSON.parse(localStorage.getItem('marifa.sepet') || '{}') || {}; } catch (e) { SEPET = {}; }
   const sepetKaydet = () => { try { localStorage.setItem('marifa.sepet', JSON.stringify(SEPET)); } catch (e) {} };
@@ -103,7 +103,7 @@
       <label class="f"><span>Doğrulama kodu</span><input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>${HATA ? `<div class="err" role="alert">${esc(HATA)}</div>` : ''}
       <button class="btn a w" type="submit" ${GONDER ? 'disabled' : ''}>${GONDER ? 'Doğrulanıyor…' : 'Doğrula ve ayırt'}</button></form>`;
   }
-  function urunPaneli() { const u = urun(SECILI); if (!u) return ''; return `<h2>${esc(u.n)}<button data-x="kapat" aria-label="Kapat">×</button></h2><div class="pd"><div class="im" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></div><div>${u.v ? `<p class="mut">${esc(u.v)}</p>` : ''}<div class="pr" style="font-size:24px">${fyt(u)}</div>${u.stok < ILK(u) ? '<p class="sold">Tükendi</p>' : !MT(u) && u.stok <= 3 ? `<p class="few">Son ${u.stok} adet</p>` : '<p class="mut">Stokta' + (MT(u) ? ' · ' + mik(u, u.stok) : '') + '</p>'}${u.acik ? u.acik.split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('') : ''}${(u.oz || []).length ? `<ul>${u.oz.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${u.bk ? `<p class="mut">Bakım: ${esc(u.bk)}</p>` : ''}
+  function urunPaneli() { const u = urun(SECILI); if (!u) return ''; return `<h2>${esc(u.n)}<button data-x="kapat" aria-label="Kapat">×</button></h2><div class="pd"><div><div class="im" id="galAna" style="${okImg(u.img) ? `background-image:url('${u.img}')` : ''}"></div>${(u.gal || []).filter(okImg).length && okImg(u.img) ? `<p class="mut" style="font-size:12px;margin:6px 0 0">Bazı görseller yapay zekâ ile oluşturulmuştur; ürün mağazadaki haliyle teslim edilir.</p><div class="gal">${[u.img, ...u.gal.filter(okImg)].map((g, i) => `<button data-x="galGor" data-g="${esc(g)}" aria-label="Fotoğraf ${i + 1}" style="background-image:url('${g}')"></button>`).join('')}</div>` : ''}</div><div>${u.v ? `<p class="mut">${esc(u.v)}</p>` : ''}<div class="pr" style="font-size:24px">${fyt(u)}</div>${u.stok < ILK(u) ? '<p class="sold">Tükendi</p>' : !MT(u) && u.stok <= 3 ? `<p class="few">Son ${u.stok} adet</p>` : '<p class="mut">Stokta' + (MT(u) ? ' · ' + mik(u, u.stok) : '') + '</p>'}${u.acik ? u.acik.split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('') : ''}${(u.oz || []).length ? `<ul>${u.oz.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${u.bk ? `<p class="mut">Bakım: ${esc(u.bk)}</p>` : ''}
       ${MT(u) && u.stok >= 100 ? `<label class="f"><span>Kaç metre?</span><select id="mq">${Array.from({ length: (Math.min(u.stok, 5000) - 100) / 50 + 1 | 0 }, (_, i) => 100 + i * 50).map(q => `<option value="${q}">${mik(u, q)} · ${TL(tut(u, q))}</option>`).join('')}</select></label>` : ''}<button class="btn a w" data-x="ekle" data-id="${esc(u.id)}" ${u.stok >= ILK(u) ? '' : 'disabled'}>Sepete ekle</button><p class="mut">Kargoya veriliş: ${esc(BILGI.sure || '1–3 iş günü')}</p></div></div>`; }
   function sonuc() {
     const h = location.hash, s = h.match(/^#siparis=([A-Za-z0-9\-]+)/), e = h.match(/^#odeme=(.*)$/), y = h.match(/^#ayirt=(AY-\d{4}-\d{4})$/);
@@ -143,6 +143,7 @@
     else if (x === 'kapat' || x === 'disari') PANEL = '';
     else if (x === 'kat') KAT = b.dataset.k;
     else if (x === 'urun') { SECILI = b.dataset.id; PANEL = 'urun'; }
+    else if (x === 'galGor') { const g = b.dataset.g, a = document.getElementById('galAna'); if (a && okImg(g)) a.style.backgroundImage = `url('${g}')`; return; }
     else if (x === 'ekle') { const u = urun(b.dataset.id); if (!u || u.stok < ILK(u)) return; const mq = PANEL === 'urun' && MT(u) && $('#mq'); SEPET[u.id] = sinir(u, mq ? (SEPET[u.id] || 0) + (+mq.value) : SEPET[u.id] ? SEPET[u.id] + ADIM(u) : ILK(u)); sepetKaydet(); duyur(u.n + ' sepete eklendi'); if (PANEL !== 'sepet') PANEL = 'sepet'; }
     else if (x === 'az') { const id = b.dataset.id, u = urun(id); SEPET[id] = (SEPET[id] || 0) - ADIM(u); if (SEPET[id] < ILK(u)) delete SEPET[id]; sepetKaydet(); }
     else if (x === 'odeme') { PANEL = 'odeme'; HATA = ''; }
