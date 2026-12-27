@@ -73,3 +73,8 @@ const supAgg61=supAgg;supAgg=function(){const xs=supAgg61();if(typeof tcBak!=='f
     if(!x){x={name:f.name||'Firma',inv:b.alisK,invN:vals('pur_invoices').filter(p=>p.firmId===f.id&&p.durum==='onayli'&&p.tip!=='iade').length,pay:0,open:0,last:''};xs.push(x);by.set(key,x)}
     x.pay+=b.odenenK;x.open+=Math.max(0,b.alisBorcumuzK);x.firmId=f.id}
   return xs.sort((a,b)=>b.open-a.open||b.inv-a.inv)};
+
+/* ---------- "Daha" menüsüne Toptan ve cari (yetkisi olana; Finans'ın hemen altına) ---------- */
+const more61=A.more;A.more=(...a)=>{const r=more61(...a);try{const l=$('#shB .list');if(l&&!l.querySelector('a[href="#toptan"]')&&typeof TOP_PER==='function'&&TOP_PER()){
+  const h='<a class="row" href="#toptan" style="color:inherit"><div class="m"><div class="t">Toptan ve cari</div><div class="d">Firmalar, alış faturası, ödeme, toptan satış</div></div><span style="color:var(--sub)">›</span></a>',fin=l.querySelector('a[href="#finans"]');
+  if(fin)fin.insertAdjacentHTML('afterend',h);else l.insertAdjacentHTML('afterbegin',h)}}catch(e){}return r};
