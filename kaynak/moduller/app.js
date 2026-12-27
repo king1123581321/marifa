@@ -8,7 +8,7 @@ const UI={cart:[],cid:'',pay:'cash',down:'',downM:'cash',n:6,nn:'',rate:'',first
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clone=o=>JSON.parse(JSON.stringify(o??null));
 const nowISO=()=>new Date().toISOString();
-const vals=c=>Object.entries(S[c]).map(([id,v])=>({id,...v}));
+const vals=c=>Object.entries(S[c]||{}).map(([id,v])=>({id,...v}));
 const SET=()=>S.settings.main||{};
 const MODS=()=>({ocr:1,price:1,fabric:1,alarm:1,curtain:1,efat:1,mtm:1,vision:1,gate:1,...(SET().mods||{})});
 const PR=()=>({m:{'Ev Tekstili':45,'Züccaciye':35,'Bebe Giyim':50,'Diğer':40},end:'90',min:20,...(SET().price||{})});
