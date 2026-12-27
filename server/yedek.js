@@ -129,7 +129,9 @@ module.exports = function (X) {
   /* ---------- API ---------- */
   X.hook(async (req, res, u, se) => {
     const p = u.pathname, M = req.method;
-    const local = X.isLocal(req) && req.headers['x-local-key'] && X.safeEq(String(req.headers['x-local-key']), LOCALKEY);
+    // Bulutta (Caddy arkasında) her istek 127.0.0.1'den gelir; Caddy X-Forwarded-For ekler. Doğrudan sunucu içinden (gece güncellemesi) gelen istekte bu başlık yoktur.
+    const yerelSoket = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'] && !req.headers['forwarded'];
+    const local = (X.isLocal(req) || yerelSoket) && req.headers['x-local-key'] && X.safeEq(String(req.headers['x-local-key']), LOCALKEY);
     const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null, owner = local || (x && x.isOwner), admin = local || (x && x.isAdmin);
     try {
       if (p === '/api/guncelleme/hazirla' && M === 'POST') { if (!admin) return send(res, 403, { error: 'Yetkiniz yok' }); const b = await body(req, 4096); return send(res, 200, await prepareUpdate(b.to)); }
