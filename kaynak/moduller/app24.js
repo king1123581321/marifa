@@ -46,7 +46,7 @@ const uxTemaSecici=()=>{const t=uxTema();return `<div class="uxTema" role="group
 /* ---- Ortak bileşenler ---- */
 const UX={
   rozet:(t,tur)=>`<span class="uxRozet ${tur||''}">${esc(t)}</span>`,
-  kpi:(b,d,a,yon)=>`<div class="uxKpi"><div class="b">${esc(b)}</div><div class="d">${esc(d)}</div>${a?`<div class="a">${yon?`<span class="${yon>0?'up':'dn'}">${yon>0?'▲':'▼'}</span> `:''}${esc(a)}</div>`:''}</div>`,
+  kpi:(d,b,a,yon)=>`<div class="uxKpi"><div class="b">${esc(b)}</div><div class="d">${esc(d)}</div>${a?`<div class="a">${yon?`<span class="${yon>0?'up':'dn'}">${yon>0?'▲':'▼'}</span> `:''}${esc(a)}</div>`:''}</div>`,
   kpiler:xs=>`<div class="uxKpiler">${xs.join('')}</div>`,
   cipler:(ad,ogeler,sec)=>`<div class="uxCipler" role="group">${ogeler.map(([v,l])=>`<button type="button" class="uxCip" data-a="uxCip" data-k="${esc(ad)}" data-v="${esc(v)}" aria-pressed="${String(sec)===String(v)}">${esc(l)}</button>`).join('')}</div>`,
   adimlar:(xs,aktif)=>`<ol class="uxAdim" aria-label="Adımlar">${xs.map((x,i)=>`<li class="${i<aktif?'ok':i===aktif?'on':''}" ${i===aktif?'aria-current="step"':''}>${esc(x)}</li>`).join('')}</ol>`,
