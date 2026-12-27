@@ -7121,6 +7121,27 @@ const xe60=xeHesapla;xeHesapla=function(){xe60();try{if(!XE||!XLP)return;const {
   XLP.miss=XLP.miss.map(x=>satir(x.bc,x.name));XLP.tum=[...m.keys()].map(bc=>satir(bc));
   const o=$('#xlOut');if(o)o.insertAdjacentHTML('beforeend',xlYeniKart(XLP.miss)+(col.qty>=0?xlFaturaKart(XLP.tum):''))}catch(e){}};
 
+/* ---------- Modül 61: Fatura okumada tedarikçiyi baştan seç ----------
+   "Fatura / irsaliyeden ekle" penceresine (yalnızca sahip/yönetici) tedarikçi seçimi eklenir: kayıtlı firma, yeni firma ya da
+   "faturadaki addan bul" (önceki davranış). Seçim TOP_OKU'ya yazılır; onaylanınca alış faturası o firmanın cari kartına borç olarak işlenir.
+   Son seçilen firma bu cihazda hatırlanır. */
+let FT_SON=(()=>{try{return localStorage.getItem('marifa.fatFirma')||''}catch(e){return ''}})();
+function ftFirmaHtml(){const fs=vals('firms').filter(f=>f.aktif!==false&&f.rol!=='musteri').sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'tr')),sec=(TOP_OKU&&TOP_OKU.firmId)||(S.firms[FT_SON]?FT_SON:'');
+  return `<div id="fatFirmaK" style="margin:10px 0 4px"><label class="field" style="margin:0"><span>Ürünleri aldığımız firma</span><select id="fatFirma">
+   <option value="">Faturadaki addan bul</option>${fs.map(f=>`<option value="${esc(f.id)}" ${f.id===sec?'selected':''}>${esc(f.name||'')}</option>`).join('')}<option value="__yeni">＋ Yeni firma…</option></select></label>
+   <input id="fatFirmaYeni" placeholder="Firma adı (ör. Damgacı Tekstil)" autocomplete="off" style="display:none;margin-top:6px;width:100%">
+   <p class="muted" style="font-size:12.5px;margin:4px 0 0">Onaylayınca fatura bu firmanın cari kartına alış faturası (borç) olarak işlenir.</p></div>`}
+const ftSay61=fatSayfalar;fatSayfalar=function(...a){const r=ftSay61.apply(this,a);try{const l=$('#fatL');if(ADMIN&&l&&!$('#fatFirmaK'))l.insertAdjacentHTML('beforebegin',ftFirmaHtml())}catch(e){}return r};
+document.addEventListener('change',e=>{if(e.target.id!=='fatFirma')return;const y=$('#fatFirmaYeni');if(y){y.style.display=e.target.value==='__yeni'?'':'none';if(e.target.value==='__yeni')y.focus()}});
+async function ftFirmaAl(){const s=$('#fatFirma');if(!s||!ADMIN)return true;const v=s.value;
+  if(v==='__yeni'){const ad=String(($('#fatFirmaYeni')||{}).value||'').trim();if(ad.length<2){toast('Yeni firmanın adını yazın.',1);return false}
+    const es=vals('firms').find(f=>String(f.name||'').toLocaleLowerCase('tr')===ad.toLocaleLowerCase('tr'));let fid=es&&es.id;
+    if(!fid){fid=rid();if(!(await put('firms',fid,{name:ad.slice(0,120),vkn:'',rol:'tedarikci',vadeGun:30,grup:'yok',aktif:true,at:nowISO(),kaynak:'fatura-okuma'})))return false;audit('Firma oluşturuldu',ad)}
+    TOP_OKU={firmId:fid};FT_SON=fid}
+  else if(v&&S.firms[v]){TOP_OKU={firmId:v};FT_SON=v}else{TOP_OKU=null;FT_SON=''}
+  try{localStorage.setItem('marifa.fatFirma',FT_SON)}catch(e){}return true}
+for(const k of ['fatOku','ocrOku']){const o=A[k];if(typeof o==='function')A[k]=async(...a)=>{if(!(await ftFirmaAl()))return;return o(...a)}}
+
 
 
 /* ================= ÇOK KULLANICILI KATMAN ================= */
