@@ -39,6 +39,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `urun_foto` | Ürün fotoğrafları: eksik uyarısı, internette bul (http/görsel olmayan aday atılır), onaysız siteye gitmez, seçilen aday ürün fotoğrafı olur, galeriden ekleme, denetim kaydı |
 | `foto_studyo` | Fotoğraf stüdyosu: sahip Gemini anahtarını girer (maskeli, denetim kaydında anahtar yok), iyileştirme + 5 açı, seçilenler galeriye, galeri istemciye eşitlenmez, site açıları ve yapay zekâ notunu gösterir, oturumsuz istek reddedilir |
 | `site_vitrin` | İnternet sitesi vitrini (perde hesaplayıcı 300 cm → 6,5 m, ürün akışı feed.xml maliyetsiz): karşılama + güven şeridi, WhatsApp, Türkçe harf duyarsız arama, sıralama, stokta süzgeci, favoriler, adet seçimi, paylaşılabilir ürün adresi, benzer ürünler, son baktıklarınız |
+| `gemini_saglayici` | Yapay zekâ sağlayıcısı Gemini: anahtar kartı (Anthropic kutusuna Google anahtarı yazılamaz), durum, asistan, fatura görsel okuma, piyasa fiyatı ve fotoğraf bulma Gemini + Google Arama ile; Anthropic’e istek gitmez |
 | `erisilebilirlik` | 15 ekran × (açık/masaüstü, koyu/telefon) axe WCAG 2.1 AA + yatay taşma |
 
 ## Nasıl çalışır

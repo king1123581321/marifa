@@ -2,6 +2,7 @@
 // MARİFA Yerel Sunucu — internetsiz çalışır. Bağımlılık yok (yalnızca Node.js).
 // Veriler: ./veri  · Yedekler: ./veri/yedekler  · Ayarlar: ./ayar.json
 const http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
+const GEM = require('./gemini.js');
 
 const ROOT = process.env.MARIFA_HOME || __dirname, PUB = process.env.MARIFA_PUBLIC || path.join(__dirname, 'public'), DATA = process.env.MARIFA_DATA || path.join(ROOT, 'veri'), BK = path.join(DATA, 'yedekler');
 const SURUM = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'surum.json'), 'utf8')).v; } catch (e) { return '0.0.0'; } })();
@@ -143,7 +144,9 @@ async function ai(se, body, fromRelay) {
   if (typeof prompt !== 'string' || prompt.length > 8000 || !Array.isArray(images) || images.length < 1 || images.length > 2) return [400, { error: 'Geçersiz istek' }];
   for (const i of images) if (!/^image\/(jpeg|png|webp)$/.test(i.type) || typeof i.data !== 'string' || i.data.length > 8e6) return [400, { error: 'Geçersiz görsel' }];
   const k = se.uid + now().slice(0, 10), n = (AIUSE.get(k) || 0) + 1; AIUSE.set(k, n); if (n > CFG.aiDaily) return [429, { error: 'Günlük sınır doldu' }];
-  if (CFG.anthropicKey && !fromRelay) return anthropic(prompt, images);
+  const sg = fromRelay ? '' : GEM.saglayici(CFG);
+  if (sg === 'gemini') { try { return [200, await GEM.sor(CFG, { prompt, images, json: true })]; } catch (e) { return [502, { error: 'Gemini: ' + String(e.message || e).slice(0, 160) }]; } }
+  if (sg === 'anthropic') return anthropic(prompt, images);
   if (CFG.mode === 'bulut' && !fromRelay) {
     // Önce mağaza bilgisayarı (ekran kartıyla daha hızlı), olmazsa sunucunun kendi modeli
     const st = syncState(), own = await ollamaReady();
@@ -166,7 +169,9 @@ async function aiChat(se, b, fromRelay) {
   const sys = String((b && b.system) || '').slice(0, 20000), msgs = Array.isArray(b && b.messages) ? b.messages.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 30000) })) : [];
   if (!msgs.length) return [400, { error: 'Geçersiz istek' }];
   if (!fromRelay) { const k = 'c' + se.uid + now().slice(0, 10), n = (AIUSE.get(k) || 0) + 1; AIUSE.set(k, n); if (n > (CFG.aiChatDaily || 300)) return [429, { error: 'Günlük sohbet sınırı doldu' }]; }
-  if (CFG.anthropicKey && !fromRelay) {
+  const sgc = fromRelay ? '' : GEM.saglayici(CFG);
+  if (sgc === 'gemini') { try { return [200, { text: await GEM.sor(CFG, { sys, msgs, maxTokens: 2000 }) }]; } catch (e) { return [502, { error: 'Gemini: ' + String(e.message || e).slice(0, 160) }]; } }
+  if (sgc === 'anthropic') {
     try { const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3), headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: CFG.anthropicModel, max_tokens: 2000, system: sys, messages: msgs }) });
       const j = await r.json(); if (!r.ok) return [502, { error: (j.error && j.error.message) || 'Yapay zekâ yanıt vermedi' }]; return [200, { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') }]; } catch (e) { return [503, { error: 'Yapay zekâ servisine ulaşılamadı' }]; } }
   const model = CFG.aiTextModel || CFG.aiModel;
@@ -190,7 +195,7 @@ async function ollamaReady() {
   try { const r = await fetch(CFG.ollama + '/api/tags', { signal: AbortSignal.timeout(2500) }); const j = await r.json(); return (j.models || []).some(m => m.name === CFG.aiModel || m.name === CFG.aiModel + ':latest'); } catch (e) { return false; }
 }
 async function aiStatus() {
-  if (CFG.anthropicKey) return { ok: true, ready: true, model: CFG.anthropicModel + ' (Anthropic API)' };
+  { const sg = GEM.saglayici(CFG); if (sg === 'gemini') return { ok: true, ready: true, model: GEM.model(CFG) + ' (Google Gemini)' }; if (sg === 'anthropic') return { ok: true, ready: true, model: CFG.anthropicModel + ' (Anthropic API)' }; }
   if (CFG.mode === 'bulut') { const st = syncState(), own = await ollamaReady(); return { ok: !!st.storeOnline || own, ready: !!st.storeOnline || own, store: !!st.storeOnline, own, model: own ? CFG.aiModel : '', relay: true }; }
   try { const r = await fetch(CFG.ollama + '/api/tags', { signal: AbortSignal.timeout(3000) }); const j = await r.json(); const has = (j.models || []).some(m => m.name === CFG.aiModel || m.name === CFG.aiModel + ':latest'); return { ok: true, model: CFG.aiModel, ready: has }; }
   catch (e) { return { ok: false, model: CFG.aiModel, ready: false }; }

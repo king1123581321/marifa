@@ -7,7 +7,9 @@ const LOY=()=>({ref:10000,gDays:30,gUrl:'',...(SET().loy||{})});
 const wbal=w=>vals('credits').filter(c=>c.w===w).reduce((a,c)=>a+(c.amt||0),0);
 const trUp=s=>String(s||'').toLocaleUpperCase('tr').replace(/Ç/g,'C').replace(/Ğ/g,'G').replace(/İ/g,'I').replace(/Ö/g,'O').replace(/Ş/g,'S').replace(/Ü/g,'U').replace(/[^A-Z0-9]/g,'');
 const F7='-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif';
-async function qrCanvas(text,px){await qrReady();if(!window.QRCode)return null;const d=document.createElement('div');new QRCode(d,{text,width:px,height:px,correctLevel:QRCode.CorrectLevel.M});return d.querySelector('canvas')}
+async function qrCanvas(text,px){await qrReady();if(!window.QRCode)return null;const d=document.createElement('div');new QRCode(d,{text,width:px,height:px,correctLevel:QRCode.CorrectLevel.M});const o=d.querySelector('canvas');if(!o)return null;
+  // qrcodejs kendi tuvalini kısa süre sonra gizler (yerine <img> koyar); bu yüzden çizimin kopyası döndürülür, ekranda boş kutu kalmaz
+  const c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);c.style.cssText='display:block;max-width:100%;height:auto';return c}
 function wrapText(x,t,X,Y,mw,lh,max){const ws=String(t||'').split(/\s+/);let l='',n=0;for(const w of ws){if(x.measureText(l+w).width>mw&&l){x.fillText(l.trim(),X,Y+n*lh);n++;l='';if(max&&n>=max)return Y+n*lh}l+=w+' '}if(l.trim()){x.fillText(l.trim(),X,Y+n*lh);n++}return Y+n*lh}
 /* Özel etiketler (hediye kartı, kargo, koli) Modül 13 yazıcılarından basılır */
 const drawTpl0=drawTpl;drawTpl=function(t,d,dpm,o){return t&&t.canvasFn?t.canvasFn(dpm):drawTpl0(t,d,dpm,o)};

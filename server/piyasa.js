@@ -6,6 +6,7 @@
 // Fiyatı uygulamak ayrı adımdır (istemcide, sahip onayıyla, pricelog + denetim kaydı); bu eklenti hiçbir fiyatı değiştirmez.
 const VT = require('./vitrin-cekirdek.js');
 const https = require('https');
+const GEM = require('./gemini.js');
 // Bağımlılıksız HTTPS POST (deneme sertifikası yalnızca MARIFA_TEST_INSECURE ile kabul edilir)
 function istek(url, headers, data) {
   return new Promise((ok, no) => { const u = new URL(url), r = https.request({ hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(data) }, timeout: 150e3, rejectUnauthorized: !process.env.MARIFA_TEST_INSECURE },
@@ -19,6 +20,7 @@ module.exports = function (X) {
   const cok = uid => { const t = Date.now(), a = (SON.get(uid) || []).filter(z => t - z < 60e3); a.push(t); SON.set(uid, a); return a.length > 6; };
 
   async function ara(p) {
+    if (GEM.saglayici(CFG) === 'gemini') return GEM.sor(CFG, { prompt: VT.piyasaIstem(p), json: true, search: true, maxTokens: 3000 }); // Google Arama destekli
     const url = process.env.MARIFA_ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages';
     const r = await istek(url, { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       JSON.stringify({ model: CFG.anthropicModel, max_tokens: 3000, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5, user_location: { type: 'approximate', country: 'TR', timezone: 'Europe/Istanbul' } }],
@@ -34,9 +36,9 @@ module.exports = function (X) {
     const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null;
     if (!x || !x.active) return send(res, 401, { error: 'Giriş gerekli' });
     if (!x.isAdmin) return send(res, 403, { error: 'Piyasa fiyatını yalnızca sahip/yönetici görür' });
-    if (u.pathname === '/api/piyasa/durum') return send(res, 200, { hazir: !!CFG.anthropicKey });
+    if (u.pathname === '/api/piyasa/durum') return send(res, 200, { hazir: !!(CFG.anthropicKey || CFG.geminiKey) });
     if (u.pathname !== '/api/piyasa/ara' || req.method !== 'POST') return send(res, 404, { error: 'Yok' });
-    if (!CFG.anthropicKey) return send(res, 503, { error: 'İnternette fiyat araştırması için yapay zekâ (Anthropic) anahtarı gerekli: Ayarlar › Yapay zekâ' });
+    if (!CFG.anthropicKey && !CFG.geminiKey) return send(res, 503, { error: 'İnternette fiyat araştırması için yapay zekâ anahtarı gerekli (Anthropic ya da Gemini): Ayarlar › Yapay zekâ anahtarları' });
     if (cok(se.uid)) return send(res, 429, { error: 'Çok sık araştırma, bir dakika sonra deneyin' });
     let b; try { b = await body(req, 2048); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
     const pid = String(b.pid || ''), p = (DOCS.get('products/' + pid) || {}).d;

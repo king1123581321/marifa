@@ -6,7 +6,7 @@
 //    ya da "aci" (aynı ürün, 5 açıdan biri). Sonuç istemciye döner; KAYDEDİLMEZ. Yalnızca ürün fotoğrafı ve sabit yönerge gider (ad/fiyat/müşteri gitmez).
 // 3) /api/studyo/galeri: onaylanan yüksek çözünürlüklü ana fotoğraf ve açı fotoğrafları 'galeri/<pid>' belgesinde (yalnızca sunucu okur/yazar;
 //    istemcilere eşitlenmez, telefonlar şişmez). İnternet sitesi /api/site/foto/<pid> ve /api/site/foto/<pid>/<n> ile buradan sunar.
-const fs = require('fs'), path = require('path'), https = require('https');
+const fs = require('fs'), path = require('path'), https = require('https'), GEM = require('./gemini.js');
 function istek(url, headers, data, sure) {
   return new Promise((ok, no) => { const u = new URL(url), r = https.request({ hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(data) }, timeout: sure || 180e3, rejectUnauthorized: !process.env.MARIFA_TEST_INSECURE },
     res => { const p = []; res.on('data', c => p.push(c)); res.on('end', () => { const b = Buffer.concat(p).toString('utf8'); ok({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, body: b }); }); });
@@ -41,6 +41,7 @@ module.exports = function (X) {
   const F = path.join(DATA, 'anahtarlar.json');
   let C = {}; try { C = JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { C = {}; }
   if (C.anthropicKey && !CFG.anthropicKey) CFG.anthropicKey = C.anthropicKey; // ayar.json'da yoksa buradaki kullanılır
+  const cfgYay = () => { CFG.geminiKey = C.geminiKey || ''; CFG.aiSaglayici = C.saglayici || ''; CFG.geminiTextModel = C.geminiTextModel || ''; }; cfgYay(); // gemini.js (fatura okuma, asistan, piyasa, fotoğraf bulma) buradan okur
   const kaydet = () => { const t = F + '.tmp'; fs.writeFileSync(t, JSON.stringify(C, null, 1), { mode: 0o600 }); fs.renameSync(t, F); try { fs.chmodSync(F, 0o600); } catch (e) {} };
   const maske = s => s ? '••••' + String(s).slice(-4) : '';
   const SON = new Map(), cok = (k, n) => { const t = Date.now(), a = (SON.get(k) || []).filter(z => t - z < 60e3); a.push(t); SON.set(k, a); return a.length > n; };
@@ -64,7 +65,7 @@ module.exports = function (X) {
     if (!x || !x.active) return send(res, 401, { error: 'Giriş gerekli' });
     if (p === '/api/anahtar') {
       if (!x.isOwner) return send(res, 403, { error: 'Yapay zekâ anahtarlarını yalnızca mağaza sahibi değiştirir' });
-      if (M === 'GET') return send(res, 200, { anthropicKey: maske(C.anthropicKey || CFG.anthropicKey), anthropicDosyada: !!(CFG.anthropicKey && !C.anthropicKey), geminiKey: maske(C.geminiKey), geminiModel: model() });
+      if (M === 'GET') return send(res, 200, { anthropicKey: maske(C.anthropicKey || CFG.anthropicKey), anthropicDosyada: !!(CFG.anthropicKey && !C.anthropicKey), geminiKey: maske(C.geminiKey), geminiModel: model(), saglayici: C.saglayici || '', geminiTextModel: C.geminiTextModel || '', etkin: GEM.saglayici(CFG) });
       if (M === 'POST') {
         let b; try { b = await body(req, 8192); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
         const temiz = v => String(v || '').trim().replace(/\s+/g, '').slice(0, 300), deg = [];
@@ -73,7 +74,9 @@ module.exports = function (X) {
         if (b.geminiKey && !/^•/.test(b.geminiKey)) { C.geminiKey = temiz(b.geminiKey); deg.push('Gemini'); }
         if (b.geminiSil) { delete C.geminiKey; deg.push('Gemini silindi'); }
         if (b.geminiModel && /^[a-z0-9.\-]{3,60}$/.test(String(b.geminiModel))) C.geminiModel = String(b.geminiModel);
-        kaydet(); serverAudit('Yapay zekâ anahtarı değişti', deg.join(', ') || 'model', se.uid, se.email);
+        if ('geminiTextModel' in b) { const m = String(b.geminiTextModel || '').trim(); if (!m) delete C.geminiTextModel; else if (/^[a-z0-9.\-]{3,60}$/.test(m)) C.geminiTextModel = m; }
+        if ('saglayici' in b) { if (['anthropic', 'gemini'].includes(b.saglayici)) { if (C.saglayici !== b.saglayici) deg.push('sağlayıcı: ' + b.saglayici); C.saglayici = b.saglayici; } else delete C.saglayici; }
+        kaydet(); cfgYay(); serverAudit('Yapay zekâ anahtarı değişti', deg.join(', ') || 'model', se.uid, se.email);
         return send(res, 200, { ok: true });
       }
       return send(res, 405, { error: 'Yöntem yok' });

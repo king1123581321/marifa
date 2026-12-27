@@ -5,6 +5,7 @@
 // Hiçbir şey kaydedilmez: istemcide sahip/yönetici bir adayı seçip ONAYLAYINCA photos/<pid> yazılır (internet sitesi oradan okur).
 // Yapay zekâya yalnızca ürünü tanıtan alanlar gider (ad, marka, kategori, renk, ölçü, barkod) — maliyet, tedarikçi, müşteri, telefon GİTMEZ.
 const https = require('https');
+const GEM = require('./gemini.js');
 const dns = require('dns');
 const net = require('net');
 function istek(url, headers, data) {
@@ -50,6 +51,7 @@ module.exports = function (X) {
   const SON = new Map();
   const cok = uid => { const t = Date.now(), a = (SON.get(uid) || []).filter(z => t - z < 60e3); a.push(t); SON.set(uid, a); return a.length > 6; };
   async function ara(p) {
+    if (GEM.saglayici(CFG) === 'gemini') return GEM.sor(CFG, { prompt: istem(p), json: true, search: true, maxTokens: 3000 }); // Google Arama destekli
     const url = process.env.MARIFA_ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages';
     const r = await istek(url, { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       JSON.stringify({ model: CFG.anthropicModel, max_tokens: 2500, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5, user_location: { type: 'approximate', country: 'TR', timezone: 'Europe/Istanbul' } }],
@@ -64,9 +66,9 @@ module.exports = function (X) {
     const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null;
     if (!x || !x.active) return send(res, 401, { error: 'Giriş gerekli' });
     if (!x.isAdmin) return send(res, 403, { error: 'Ürün fotoğrafı aramayı yalnızca sahip/yönetici yapar' });
-    if (u.pathname === '/api/foto/durum') return send(res, 200, { hazir: !!CFG.anthropicKey });
+    if (u.pathname === '/api/foto/durum') return send(res, 200, { hazir: !!(CFG.anthropicKey || CFG.geminiKey) });
     if (u.pathname !== '/api/foto/ara' || req.method !== 'POST') return send(res, 404, { error: 'Yok' });
-    if (!CFG.anthropicKey) return send(res, 503, { error: 'İnternette fotoğraf aramak için yapay zekâ (Anthropic) anahtarı gerekli: Ayarlar › Yapay zekâ' });
+    if (!CFG.anthropicKey && !CFG.geminiKey) return send(res, 503, { error: 'İnternette fotoğraf aramak için yapay zekâ anahtarı gerekli (Anthropic ya da Gemini): Ayarlar › Yapay zekâ anahtarları' });
     if (cok(se.uid)) return send(res, 429, { error: 'Çok sık arama, bir dakika sonra deneyin' });
     let b; try { b = await body(req, 2048); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
     const pid = String(b.pid || ''), p = (DOCS.get('products/' + pid) || {}).d;

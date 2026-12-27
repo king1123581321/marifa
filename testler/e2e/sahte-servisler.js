@@ -25,6 +25,13 @@ https.createServer({key:fs.readFileSync(F('sertifika.key')),cert:fs.readFileSync
  // Sahte Anthropic (piyasa fiyatı araştırması): web_search aracı istenmeli; anahtar 'test-anthropic'
  if(/^\/foto[12]\.jpg$/.test(u.pathname)){r.writeHead(200,{'content-type':'image/jpeg'});return r.end(Buffer.from(FOTO_JPG,'base64'))}
  // Sahte Gemini görüntü modeli (fotoğraf stüdyosu): anahtar 'test-gemini'; giden yönergeyi günlüğe yazar
+ // Sahte Gemini metin modeli (generateContent): Google Arama aracıyla piyasa/fotoğraf araması, sohbet ve JSON okuma
+ if(/^\/v1beta\/models\/[^/]+:generateContent$/.test(u.pathname)){const x=JSON.parse(b||'{}');const parts=((x.contents||[]).slice(-1)[0]||{}).parts||[];const yon=(parts.find(p=>p.text)||{}).text||'';const ara=!!(x.tools||[]).find(t=>t.google_search);
+  L({geminiText:1,model:u.pathname.split('/')[3].split(':')[0],ara,sys:!!x.systemInstruction,img:parts.some(p=>p.inline_data),yon:yon.slice(0,80)});if(q.headers['x-goog-api-key']!=='test-gemini')return J({error:{message:'API key not valid'}},400);
+  let t;if(ara&&/^FOTOĞRAF ARA/.test(yon))t=JSON.stringify({gorseller:[{gorsel:'https://localhost:'+P+'/foto1.jpg',sayfa:'https://g.example/u',site:'Gemini Mağaza',baslik:'G'}]});
+  else if(ara)t='Sonuç: '+JSON.stringify({teklifler:[{site:'G1',url:'https://g1.example/x',fiyat:'300,00 TL',baslik:'x'},{site:'G2',url:'https://g2.example/x',fiyat:'310,00',baslik:'x'},{site:'G3',url:'https://g3.example/x',fiyat:'320,00 TL',baslik:'x'}],not:'gemini'});
+  else if(x.systemInstruction)t='Merhaba, ben Gemini asistanıyım.';else t=JSON.stringify({gemini:true,satirlar:[]});
+  return J({candidates:[{content:{role:'model',parts:[{text:t}]}}]})}
  if(u.pathname==='/v1beta/interactions'){const x=JSON.parse(b||'{}');const yon=((x.input||[]).find(i=>i.type==='text')||{}).text||'';L({gemini:1,model:x.model,img:!!(x.input||[]).find(i=>i.type==='image'&&i.data),yon:yon.slice(0,120)});if(q.headers['x-goog-api-key']!=='test-gemini')return J({error:{message:'API key not valid'}},400);
   return J({id:'int1',steps:[{type:'model_output',content:[{type:'text',text:'tamam'},{type:'image',mime_type:'image/jpeg',data:FOTO_JPG}]}]})}
  if(u.pathname==='/v1/messages'){const x=JSON.parse(b||'{}');L({anthropic:1,tools:(x.tools||[]).map(t=>t.type),istem:String(((x.messages||[])[0]||{}).content||'')});if(q.headers['x-api-key']!=='test-anthropic')return J({error:{message:'yetkisiz'}},401);
