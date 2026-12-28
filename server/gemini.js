@@ -3,6 +3,7 @@
 // Sağlayıcı seçimi: Ayarlar › Yapay zekâ anahtarları › "Yapay zekâ sağlayıcısı" (CFG.aiSaglayici = 'anthropic' | 'gemini').
 // Yapay zekâya gönderilenler Anthropic yoluyla aynıdır (telefon/PII gönderilmez; çağıranlar zaten takma ad kullanır).
 const https = require('https');
+const TEST = () => !!process.env.MARIFA_TEST_INSECURE;
 const TABAN = () => process.env.MARIFA_GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta';
 function istek(url, headers, data, sure) {
   return new Promise((ok, no) => { const u = new URL(url), r = https.request({ hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(data) }, timeout: sure || 150e3, rejectUnauthorized: !process.env.MARIFA_TEST_INSECURE },
@@ -31,8 +32,20 @@ async function sor(CFG, o) {
   const govde = { contents, generationConfig: { temperature: o.json ? 0 : 0.3, maxOutputTokens: o.maxTokens || (o.json ? 32000 : 4000) } }; // düşünme jetonları da bu sınırdan yer; uzun faturalar kesilmesin
   if (o.sys) govde.systemInstruction = { parts: [{ text: String(o.sys) }] };
   if (o.search) govde.tools = [{ google_search: {} }]; else if (o.json) govde.generationConfig.responseMimeType = 'application/json';
-  const r = await istek(TABAN() + '/models/' + encodeURIComponent(model(CFG)) + ':generateContent', { 'x-goog-api-key': CFG.geminiKey, 'content-type': 'application/json' }, JSON.stringify(govde), 240e3);
-  let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+  // Yoğunluk (503) ve kısa süreli hız sınırında (429 + kısa retryDelay) en çok 3 kez bekleyip yeniden dener; günlük kota bitmişse beklemez.
+  let r, j = {};
+  for (let den = 0; ; den++) {
+    r = await istek(TABAN() + '/models/' + encodeURIComponent(model(CFG)) + ':generateContent', { 'x-goog-api-key': CFG.geminiKey, 'content-type': 'application/json' }, JSON.stringify(govde), 240e3);
+    j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (r.ok || den >= 3) break;
+    const gec = ((j.error && j.error.details) || []).map(d => d && d.retryDelay).find(Boolean), sn = gec ? parseFloat(gec) : 0;
+    const gunluk = JSON.stringify(j.error || {}).includes('PerDay');
+    if (r.status === 503 || r.status === 500) await new Promise(ok => setTimeout(ok, (TEST() ? 50 : 4000) * (den + 1)));
+    else if (r.status === 429 && !gunluk && sn > 0 && sn <= 60) await new Promise(ok => setTimeout(ok, TEST() ? 50 : sn * 1000 + 500));
+    else break;
+  }
+  if (r.status === 429) throw new Error(JSON.stringify(j.error || {}).includes('PerDay') ? 'Google günlük ücretsiz kotası doldu. Google AI Studio’da faturalandırmayı açın ya da yarın tekrar deneyin.' : 'Google kotası doldu (ücretsiz katman). Google AI Studio’da faturalandırmayı açın ya da birkaç dakika sonra deneyin.');
+  if (r.status === 503) throw new Error('Gemini şu an çok yoğun; birkaç dakika sonra tekrar deneyin.');
   if (!r.ok) throw new Error((j.error && (j.error.message || j.error.status)) || ('Gemini yanıt vermedi (' + r.status + ')'));
   const t = metin(j), bit = ((j.candidates || [])[0] || {}).finishReason;
   if (bit === 'MAX_TOKENS' && o.json) throw new Error('Yanıt çok uzun geldi; sayfaları tek tek okutun');
