@@ -28,13 +28,15 @@ async function sor(CFG, o) {
   if (!CFG.geminiKey) throw new Error('Gemini anahtarı yok');
   const contents = o.msgs ? o.msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }))
     : [{ role: 'user', parts: [...(o.images || []).map(i => ({ inline_data: { mime_type: i.type, data: i.data } })), { text: String(o.prompt || '') + (o.json ? '\n\nYalnızca istenen JSON nesnesini döndür, başka metin yazma.' : '') }] }];
-  const govde = { contents, generationConfig: { temperature: o.json ? 0 : 0.3, maxOutputTokens: o.maxTokens || 4000 } };
+  const govde = { contents, generationConfig: { temperature: o.json ? 0 : 0.3, maxOutputTokens: o.maxTokens || (o.json ? 32000 : 4000) } }; // düşünme jetonları da bu sınırdan yer; uzun faturalar kesilmesin
   if (o.sys) govde.systemInstruction = { parts: [{ text: String(o.sys) }] };
   if (o.search) govde.tools = [{ google_search: {} }]; else if (o.json) govde.generationConfig.responseMimeType = 'application/json';
-  const r = await istek(TABAN() + '/models/' + encodeURIComponent(model(CFG)) + ':generateContent', { 'x-goog-api-key': CFG.geminiKey, 'content-type': 'application/json' }, JSON.stringify(govde));
+  const r = await istek(TABAN() + '/models/' + encodeURIComponent(model(CFG)) + ':generateContent', { 'x-goog-api-key': CFG.geminiKey, 'content-type': 'application/json' }, JSON.stringify(govde), 240e3);
   let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
   if (!r.ok) throw new Error((j.error && (j.error.message || j.error.status)) || ('Gemini yanıt vermedi (' + r.status + ')'));
-  const t = metin(j); if (!t) throw new Error('Gemini boş yanıt döndü');
+  const t = metin(j), bit = ((j.candidates || [])[0] || {}).finishReason;
+  if (bit === 'MAX_TOKENS' && o.json) throw new Error('Yanıt çok uzun geldi; sayfaları tek tek okutun');
+  if (!t) throw new Error(bit === 'SAFETY' || bit === 'RECITATION' ? 'Gemini bu görseli okumadı (' + bit + ')' : 'Gemini boş yanıt döndü');
   return o.json ? jsonAl(t) : t;
 }
 module.exports = { saglayici, sor, metin, jsonAl, model };

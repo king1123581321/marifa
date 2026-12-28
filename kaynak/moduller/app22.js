@@ -30,18 +30,21 @@ document.addEventListener('change',async e=>{if(e.target.id!=='fatDosya')return;
 const FAT_PROMPT=`Bu görsel bir Türk tedarikçi faturasının ya da irsaliyesinin BİR SAYFASIDIR (ev tekstili, perdelik kumaş, züccaciye veya bebe giyimi). Bu sayfadaki bilgileri oku ve YALNIZCA şu biçimde bir JSON nesnesi döndür:
 {"supplier":{"name":"","taxNo":""},"documentType":"FATURA veya IRSALIYE","documentNo":"","date":"YYYY-AA-GG","lines":[{"description":"","supplierCode":"","barcode":"","qty":0,"unit":"ADET veya METRE veya TOP","unitPrice":0,"vatRate":0,"lineTotal":0}],"totals":{"net":0,"vat":0,"gross":0}}
 Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). unitPrice KDV hariç birim fiyattır; yalnızca KDV dahil fiyat varsa KDV'yi düşerek hesapla. lineTotal KDV hariç satır toplamıdır. Metre ile satılan kumaşlarda unit "METRE" ve qty metre cinsindendir. Renk ve beden bilgisini description içinde bırak. Bu sayfada olmayan alanı boş metin ya da 0 bırak (toplamlar genelde son sayfadadır); ASLA tahmin edip uydurma. Fiyatsız irsaliyede fiyatları 0 bırak.`;
-A.fatOku=async b=>{if(!FAT.sayfa.length)return;b.disabled=true;const n=FAT.sayfa.length,parca=[];
+/* Okuma hatası kartın içinde kalıcı yazılsın (bildirim kısa sürede kayboluyor) */
+function fatHata(m){let e=document.getElementById('fatHataK');if(!m){e&&e.remove();return}const b=document.querySelector('#fatOku,[data-a=fatOku]');if(!e&&b){e=document.createElement('p');e.id='fatHataK';e.setAttribute('role','alert');e.style.cssText='color:var(--red);font-weight:600;margin:8px 0';b.insertAdjacentElement('afterend',e)}if(e)e.textContent=m}
+A.fatOku=async b=>{if(!FAT.sayfa.length)return;b.disabled=true;const n=FAT.sayfa.length,parca=[],hatalar=[];
   try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await urlBlob(FAT.sayfa[i].url);
-      let r;try{r=await SM.json(FAT_PROMPT,{images:[blob],modelTier:'default'})}catch(e){r=null}
-      if(r&&Array.isArray(r.lines))parca.push(r);else toast((i+1)+'. sayfa okunamadı; daha net çekip tekrar deneyin.',1)}
-    if(!parca.length){b.disabled=false;b.textContent='✦ Tekrar dene';return}
+      let r,neden='';try{r=await SM.json(FAT_PROMPT,{images:[blob],modelTier:'default'})}catch(e){r=null;neden=String((e&&(e.message||e.code))||'').slice(0,200)}
+      if(r&&Array.isArray(r.lines))parca.push(r);else{hatalar.push(neden);toast((i+1)+'. sayfa okunamadı'+(neden?': '+neden:'; daha net çekip tekrar deneyin.'),1)}}
+    if(!parca.length){b.disabled=false;b.textContent='✦ Tekrar dene';const ns=[...new Set(hatalar.filter(Boolean))];fatHata(ns.length?'Hiçbir sayfa okunamadı. Neden: '+ns.join(' · '):'Hiçbir sayfa okunamadı. Fotoğrafları daha net, düz ve ışıklı çekip tekrar deneyin.');return}
+    fatHata('');
     const ilk=k=>parca.map(k).find(v=>v&&String(v).trim()),top=parca.map(p=>p.totals||{}).sort((a,b)=>(num(b.gross)||0)-(num(a.gross)||0))[0]||{};
     const r={supplier:{name:ilk(p=>p.supplier&&p.supplier.name)||'',taxNo:ilk(p=>p.supplier&&p.supplier.taxNo)||''},documentType:ilk(p=>p.documentType)||'',documentNo:ilk(p=>p.documentNo)||'',date:ilk(p=>p.date)||'',lines:parca.flatMap(p=>p.lines||[]),totals:top};
     if(!r.lines.length){b.disabled=false;b.textContent='✦ Tekrar dene';return toast('Belgede ürün satırı bulunamadı.',1)}
     INV=normInv(r);INV.sayfa=n;
     const pr=PR();INV.lines.forEach(l=>{const p=l.pid!=='new'&&S.products[l.pid];l.saleK=p?p.priceK||0:l.costK?suggestPrice(l.costK,pr.m[l.unit==='m'?'Ev Tekstili':'Diğer']??40,pr.end):0});
     fatKapa();FAT.sayfa=[];reviewInvoice()}
-  catch(e){b.disabled=false;b.textContent='✦ Tekrar dene';toast('Okuma sırasında hata: '+(e.message||e.code||''),1)}};
+  catch(e){b.disabled=false;b.textContent='✦ Tekrar dene';fatHata('Okuma sırasında hata: '+(e.message||e.code||''));toast('Okuma sırasında hata: '+(e.message||e.code||''),1)}};
 
 /* ---- Kontrol ekranı: satış fiyatı sütunu ve toplu fiyat ---- */
 const rev36=reviewInvoice;reviewInvoice=function(){rev36();if(!INV)return;const B0=$('#shB');if(!B0)return;

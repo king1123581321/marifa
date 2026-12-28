@@ -172,7 +172,7 @@ async function aiChat(se, b, fromRelay) {
   const sgc = fromRelay ? '' : GEM.saglayici(CFG);
   if (sgc === 'gemini') { try { return [200, { text: await GEM.sor(CFG, { sys, msgs, maxTokens: 2000 }) }]; } catch (e) { return [502, { error: 'Gemini: ' + String(e.message || e).slice(0, 160) }]; } }
   if (sgc === 'anthropic') {
-    try { const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3), headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: CFG.anthropicModel, max_tokens: 2000, system: sys, messages: msgs }) });
+    try { const r = await fetch(process.env.MARIFA_ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3), headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: CFG.anthropicModel, max_tokens: 2000, system: sys, messages: msgs }) });
       const j = await r.json(); if (!r.ok) return [502, { error: (j.error && j.error.message) || 'Yapay zekâ yanıt vermedi' }]; return [200, { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') }]; } catch (e) { return [503, { error: 'Yapay zekâ servisine ulaşılamadı' }]; } }
   const model = CFG.aiTextModel || CFG.aiModel;
   if (CFG.mode === 'bulut' && !fromRelay && !(await ollamaReady())) { const st = syncState(); if (st.storeOnline) return relayAI(null, null, 150e3, { system: sys, messages: msgs }); return [503, { error: 'Yapay zekâ şu an kullanılamıyor (mağaza bilgisayarı kapalı, sunucuda model yok).' }]; }
@@ -182,9 +182,10 @@ async function aiChat(se, b, fromRelay) {
 }
 async function anthropic(prompt, images) {
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3), headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: CFG.anthropicModel, max_tokens: 4000, messages: [{ role: 'user', content: [...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.data } })), { type: 'text', text: prompt + '\n\nYalnızca istenen JSON nesnesini döndür, başka metin yazma.' }] }] }) });
+    const r = await fetch(process.env.MARIFA_ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(300e3), headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: CFG.anthropicModel, max_tokens: 16000, messages: [{ role: 'user', content: [...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.data } })), { type: 'text', text: prompt + '\n\nYalnızca istenen JSON nesnesini döndür, başka metin yazma.' }] }] }) });
     const j = await r.json(); if (!r.ok) return [502, { error: (j.error && j.error.message) || 'Yapay zekâ yanıt vermedi' }];
+    if (j.stop_reason === 'max_tokens') return [502, { error: 'Yanıt çok uzun geldi; sayfaları tek tek okutun' }];
     const t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''); const a = t.indexOf('{'), b = t.lastIndexOf('}');
     if (a < 0 || b <= a) return [502, { error: 'Okunabilir yanıt gelmedi' }]; return [200, JSON.parse(t.slice(a, b + 1))];
   } catch (e) { return [503, { error: 'Yapay zekâ servisine ulaşılamadı' }]; }
