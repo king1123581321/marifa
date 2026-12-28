@@ -66,7 +66,9 @@ const hashPw = (pw, salt, it) => crypto.pbkdf2Sync(String(pw), Buffer.from(salt,
 function setPw(u, pw) { u.salt = crypto.randomBytes(16).toString('base64'); u.it = IT; u.hash = hashPw(pw, u.salt, IT); }
 function pwOk(u, pw) { const h = hashPw(pw, u.salt, u.it || IT); return crypto.timingSafeEqual(Buffer.from(h), Buffer.from(u.hash)); }
 function pwWeak(pw) { pw = String(pw || ''); return pw.length < 10 || !/[a-zçğıöşü]/i.test(pw) || !/\d/.test(pw); }
-const byEmail = e => Object.entries(AUTH.users).find(([, u]) => u.email === String(e || '').trim().toLowerCase());
+// Kullanıcı adı: e-posta ya da cep telefonu. Telefon 90XXXXXXXXXX@tel olarak saklanır (05.., 5.., +90.. aynı kişiye çıkar).
+const kimlik = e => { const x = String(e || '').trim().toLowerCase(); if (x.includes('@')) return x; let d = x.replace(/\D/g, ''); if (/^0?5\d{9}$/.test(d)) d = '90' + d.slice(-10); return /^905\d{9}$/.test(d) ? d + '@tel' : x; };
+const byEmail = e => { const k = kimlik(e); return Object.entries(AUTH.users).find(([, u]) => u.email === k); };
 const tok = () => crypto.randomBytes(32).toString('base64url');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 function newSession(uid, second) { const t = tok(); SES[sha(t)] = { uid, second: !!second, at: Date.now(), last: Date.now() }; saveSes(); return t; }
@@ -247,16 +249,16 @@ async function api(req, res, u) {
       const b = await body(req, 4096);
       if (CFG.mode === 'magaza') return send(res, 409, { error: 'Bu bilgisayar bulut sunucusuyla eşitleniyor; hesaplar oradan gelir.' });
       if (CFG.setupCode ? !safeEq(String(b.code || ''), CFG.setupCode) : !isLocal(req)) return send(res, 403, { error: CFG.setupCode ? 'Kurulum kodu yanlış' : 'İlk kurulum yalnızca MARİFA bilgisayarının kendisinden yapılabilir.' });
-      const email = String(b.email || '').trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+$/.test(email)) return send(res, 400, { error: 'Geçerli bir e-posta yazın' });
+      const email = kimlik(b.email);
+      if (!/^[^@\s]+@[^@\s]+$/.test(email)) return send(res, 400, { error: 'Geçerli bir e-posta ya da cep telefonu (05XX XXX XX XX) yazın' });
       if (pwWeak(b.password)) return send(res, 400, { error: 'Şifre en az 10 karakter olmalı, harf ve rakam içermeli' });
       const uid = 'U' + crypto.randomBytes(8).toString('hex'), au = { email, owner: true, at: now() }; setPw(au, b.password); AUTH.users[uid] = au; saveAuth();
-      serverWrite('users/' + uid, { role: 'owner', email, name: email.split('@')[0], at: now() }); serverWrite('meta/owner', { uid, at: now() });
+      serverWrite('users/' + uid, { role: 'owner', email, name: email.endsWith('@tel') ? 'Sahip' : email.split('@')[0], at: now() }); serverWrite('meta/owner', { uid, at: now() });
       serverAudit('İlk kurulum: mağaza sahibi oluşturuldu', email, uid, email);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(uid, false)) });
     }
     if (p === '/api/login' && M === 'POST') {
-      const b = await body(req, 4096), key = ipOf(req) + '|' + String(b.email || '').toLowerCase(), w = failWait(key);
+      const b = await body(req, 4096), key = ipOf(req) + '|' + kimlik(b.email), w = failWait(key);
       if (w) return send(res, 429, { error: 'auth/too-many-requests', wait: w });
       const f = byEmail(b.email); await new Promise(r => setTimeout(r, 300 + Math.random() * 300));
       if (!f || f[1].disabled || !pwOk(f[1], b.password || '')) { failAdd(key); if (f) serverAudit('Hatalı giriş denemesi', ipOf(req), f[0], f[1].email); return send(res, 401, { error: 'auth/invalid-credential' }); }
@@ -330,10 +332,10 @@ const PEND = new Map();
 let aiSatisApi = null, bakimApi = null, onlinePay = null, piyasaApi = null, fotoApi = null, studyoApi = null;
 /** Yeni kullanıcı hesabı (rolsüz: 'none'; yönetici rol verince girer). Hesap aç ve QR ile personel kaydı ortak kullanır. */
 function hesapAc(email0, password, name, by, ek) {
-  const email = String(email0 || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Geçerli bir e-posta (kullanıcı adı) yazın');
-  if (byEmail(email)) throw new Error('Bu e-posta zaten kayıtlı'); if (pwWeak(password)) throw new Error('Şifre en az 10 karakter olmalı, harf ve rakam içermeli');
+  const email = kimlik(email0); if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Geçerli bir e-posta ya da cep telefonu (05XX XXX XX XX) yazın');
+  if (byEmail(email)) throw new Error(email.endsWith('@tel') ? 'Bu telefon numarası zaten kayıtlı' : 'Bu e-posta zaten kayıtlı'); if (pwWeak(password)) throw new Error('Şifre en az 10 karakter olmalı, harf ve rakam içermeli');
   const uid = 'U' + crypto.randomBytes(8).toString('hex'), au = { email, at: now(), by }; setPw(au, password); AUTH.users[uid] = au; saveAuth();
-  serverWrite('users/' + uid, { role: 'none', email, name: String(name || email.split('@')[0]).slice(0, 60), at: now(), ...(ek || {}) });
+  serverWrite('users/' + uid, { role: 'none', email, name: String(name || (email.endsWith('@tel') ? 'Personel' : email.split('@')[0])).slice(0, 60), at: now(), ...(ek || {}) });
   return { uid, email };
 }
 let katilApi = null;

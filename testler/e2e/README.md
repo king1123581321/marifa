@@ -34,6 +34,7 @@ Chrome/Chromium yolu farklıysa `CHROME=/yol/chrome` verin. 8080 ve 9444 portlar
 | `finans_cari_mobil` | Telefonda Finans sekmeleri üst üste binmez; Toptancı cari, alış faturalarından doğan borcu gösterir |
 | `personel_gorunumu` | Yönetici “Personel gözüyle bak”: maliyet ve yönetici bölümleri gizlenir; “Yöneticiye dön” geri getirir |
 | `personel_qr` | QR ile personel kaydı: davet QR, çalışan telefondan hesap açar (onay bekler), tek kullanımlık davet, rolü baştan verme, yeni hesapla giriş |
+| `personel_telefon` | Telefonla kayıt: QR'dan cep numarasıyla hesap, 05../5../+90.. yazımlarıyla giriş, aynı numara ikinci kez açılamaz, sabit hat reddi, yönetici numarayla hesap açar, listede 0532 111 22 33 biçimi |
 | `kullanislik` | Bölüm gizleme/geri açma, gruplu Daha menüsü, seçilebilir alt çubuk, satışta katlanan araçlar, ürün süzgeçleri, tedarikçi kartı, Özet toptancı borcu (telefon boyutu) |
 | `piyasa_toplu` | Toplu piyasa araştırması: bütün ürünler sırayla araştırılır (429’da yeniden dener), süzgeçler, maliyetin altı seçilemez, seçilenler 10 TL’ye yukarı güncellenir, pricelog + denetim |
 | `urun_foto` | Ürün fotoğrafları: eksik uyarısı, internette bul (http/görsel olmayan aday atılır), onaysız siteye gitmez, seçilen aday ürün fotoğrafı olur, galeriden ekleme, denetim kaydı |
