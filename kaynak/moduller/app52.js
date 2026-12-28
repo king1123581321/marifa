@@ -1,0 +1,96 @@
+/* ================= Modül 69 — Sepet etiketi (yüksek kaliteli fiyat kartı) =================
+   - Ürün listesinde her satırın yanında 🧺 düğmesi ve ürün kartında "Sepet etiketi yazdır".
+   - Düzen: krem kâğıt dokusu + yumuşak ışık gölgesi, çift çerçeve, mağaza adı, çizgi, marka (ya da marka logosu),
+     açıklama, fiyat hapı, alt bilgi satırı. 300 dpi; 15×10 cm (ya da 10×7 cm).
+   - Çıktı: PNG (tek etiket) ya da A4 PDF (kesim çizgili, 2 ya da 6 adet).
+   - Marka adı ürüne (`products.marka`), varsayılan mağaza adı/alt yazı ayarlara (yalnızca yönetici) kaydedilir.
+   - Marka logosu isteğe bağlı: kullanıcının yüklediği dosya `media/mlogo-<marka>` (PNG, saydamlık korunur). Program logo çizmez.
+   - Fiyat kuruştan yazılır; maliyet yazılmaz. Müşteri ekranı ve fiyat izni olmayan terzi kullanamaz. */
+const SE_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPrice);
+const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6}};
+const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+' TL'+(u==='m'?' / metre':'')};
+function seVarsayilan(p){const m=(p.marka||'').trim();let ac=p.etiketAciklama||[p.size,String(p.name||'').replace(new RegExp('^'+m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'')].filter(Boolean).join(' ');
+  return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:'b',logo:true}}
+let SE=null;
+/* --- çizim --- */
+const SE_SERIF='"Cormorant Garamond","Cormorant","Cinzel","Trajan Pro","Libre Baskerville","Times New Roman",Georgia,serif',SE_SANS='"Avenir Next","Segoe UI",system-ui,sans-serif';
+function seAralik(x,t,px,yy,ara,hiza){/* harf aralıklı yazı (canvas letterSpacing yoksa elle) */
+  if('letterSpacing' in x){x.letterSpacing=ara+'px';const w=x.measureText(t).width-ara;x.textAlign='left';x.fillText(t,hiza==='c'?px-w/2:px,yy);x.letterSpacing='0px';return w}
+  const ws=[...t].map(c=>x.measureText(c).width),w=ws.reduce((a,b)=>a+b,0)+ara*(ws.length-1);let cx=hiza==='c'?px-w/2:px;x.textAlign='left';[...t].forEach((c,i)=>{x.fillText(c,cx,yy);cx+=ws[i]+ara});return w}
+function seSigdir(x,t,font,max,start,ara){let s=start;for(;s>16;s-=2){x.font=font.replace('§',s);const w=('letterSpacing' in x)?(x.letterSpacing=ara(s)+'px',x.measureText(t).width):x.measureText(t).width+ara(s)*(t.length-1);if('letterSpacing' in x)x.letterSpacing='0px';if(w<=max)break}return s}
+async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b,W=B.w,H=B.h,k=W/1772,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  /* kâğıt */
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#F7F2EA');g.addColorStop(1,'#EFE8DC');x.fillStyle=g;x.fillRect(0,0,W,H);
+  /* ışık-gölge bantları (pencere ışığı) */
+  x.save();x.filter=`blur(${Math.round(60*k)}px)`;x.globalAlpha=.10;x.fillStyle='#6b5a44';x.translate(W*.1,-H*.2);x.rotate(.42);
+  for(let i=0;i<5;i++){x.fillRect(i*W*.26,-H*.3,W*.07,H*2.2)}x.restore();x.filter='none';
+  x.save();x.filter=`blur(${Math.round(90*k)}px)`;x.globalAlpha=.10;const rg=x.createRadialGradient(W*.85,H*.15,10,W*.85,H*.15,W*.6);rg.addColorStop(0,'#fff');rg.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=rg;x.fillRect(0,0,W,H);x.restore();x.filter='none';
+  /* doku: ince gren + birkaç lif */
+  {const id=x.getImageData(0,0,W,H),p=id.data;let s=1234567;for(let i=0;i<p.length;i+=4){s=(s*1103515245+12345)&0x7fffffff;const n=((s>>16)&15)-7;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(id,0,0)}
+  x.save();x.globalAlpha=.08;x.strokeStyle='#8a7a66';x.lineWidth=1.2*k;let s2=99;const rnd=()=>(s2=(s2*16807)%2147483647)/2147483647;for(let i=0;i<70;i++){const px=rnd()*W,py=rnd()*H,a=rnd()*6.28,l=(6+rnd()*14)*k;x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+Math.cos(a)*l*.6,py+Math.sin(a+.5)*l*.6,px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}x.restore();
+  /* çift çerçeve */
+  const C='#B9A88F';x.strokeStyle=C;x.lineWidth=3*k;const m1=Math.round(52*k),m2=Math.round(66*k);x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=1.6*k;x.strokeRect(m2,m2,W-2*m2,H-2*m2);
+  const ink='#2B211B',ic=W/2,max=W-2*m2-120*k;x.fillStyle=ink;x.textBaseline='alphabetic';
+  /* mağaza adı */
+  const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'500 §px '+SE_SERIF,max*.8,Math.round(84*k),s=>s*.28);x.font=`500 ${fs}px ${SE_SERIF}`;
+  const yMag=Math.round(H*.205+fs*.35);const wMag=seAralik(x,mag,ic,yMag,fs*.28,'c');
+  const lw=Math.max(wMag*1.05,W*.48),yL=yMag+Math.round(42*k);x.fillStyle='#A8977D';x.fillRect(ic-lw/2,yL,lw,Math.max(2,2*k));x.fillStyle=ink;
+  /* marka: logo ya da yazı */
+  let yAlt;const yMarkaOrta=H*.455;
+  if(logoImg&&d.logo){const mh=H*.2,mw=W*.55,o=Math.min(mw/logoImg.width,mh/logoImg.height);const lw2=logoImg.width*o,lh=logoImg.height*o;x.drawImage(logoImg,ic-lw2/2,yMarkaOrta-lh/2-10*k,lw2,lh);yAlt=yMarkaOrta+lh/2+Math.round(58*k)}
+  else{const mk=String(d.marka||'').toLocaleUpperCase('tr');if(mk){fs=seSigdir(x,mk,'500 §px '+SE_SERIF,max,Math.round(96*k),s=>s*.2);x.font=`500 ${fs}px ${SE_SERIF}`;seAralik(x,mk,ic,Math.round(yMarkaOrta+fs*.35),fs*.2,'c');yAlt=Math.round(yMarkaOrta+fs*.35+84*k)}else yAlt=Math.round(yMarkaOrta+20*k)}
+  /* açıklama */
+  if(d.aciklama){fs=seSigdir(x,d.aciklama,'400 §px '+SE_SANS,max,Math.round(50*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,yAlt);yAlt+=Math.round(30*k)}
+  /* fiyat hapı */
+  const fy=seFiyat(d.fiyatK,d.u);if(fy){const yP=Math.max(yAlt+Math.round(40*k),H*.66);x.font=`700 ${Math.round(98*k)}px ${SE_SERIF}`;x.textAlign='center';const tw=x.measureText(fy).width,ph=Math.round(150*k),pw=tw+Math.round(150*k),px=ic-pw/2,py=yP;
+    x.fillStyle='#D9CCB7';x.beginPath();if(x.roundRect)x.roundRect(px,py,pw,ph,ph/2);else x.rect(px,py,pw,ph);x.fill();x.fillStyle=ink;x.fillText(fy,ic,py+ph/2+Math.round(34*k))}
+  /* alt bilgi */
+  if(d.alt){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
+  x.textAlign='left';return cv}
+async function seLogo(marka){const r=S.media&&S.media['mlogo-'+seSlug(marka)];if(!r||!r.img)return null;return await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=r.img})}
+/* --- pencere --- */
+A.sepetEtiket=async b=>{if(!SE_IZIN())return toast('Bu rolde etiket yazdırılamaz.',1);const id=b.dataset.id,p=S.products[id];if(!p)return;
+  SE={id,...seVarsayilan(p)};seAc()};
+function seLogoHtml(){const d=SE,logoVar=!!(S.media&&S.media['mlogo-'+seSlug(d.marka)]);return `<div class="field"><span>Marka logosu (isteğe bağlı)</span><div class="bar" style="flex-wrap:wrap;gap:8px">
+     ${ADMIN?`<button type="button" class="btn" data-a="seLogoYukle">${logoVar?'Logoyu değiştir':'Logo yükle (PNG)'}</button>`:(logoVar?'':'<span class="muted">Logo yalnızca yönetici yükleyebilir.</span>')}
+     ${logoVar?`<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="seLogoKul" ${d.logo?'checked':''}> Logoyu kullan</label>${ADMIN?'<button type="button" class="btn d" data-a="seLogoSil">Logoyu kaldır</button>':''}`:''}</div>
+     <small class="muted">Markanın kendi logo dosyasını yükleyin; saydam PNG en iyi sonucu verir. Logo bu marka için kaydedilir.</small></div>`}
+function seLogoBagla(){$('#seLogoKul')?.addEventListener('change',e=>{SE.logo=e.target.checked;seOnizle()})}
+function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
+  sheet('Sepet etiketi',`<canvas id="seOn" style="width:100%;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12);background:#f4efe6" aria-label="Etiket önizlemesi"></canvas>
+   <label class="field"><span>Mağaza adı</span><input id="seMag" value="${esc(d.magaza)}"></label>
+   <label class="field"><span>Marka</span><input id="seMarka" value="${esc(d.marka)}" placeholder="ör. Maisonette, Özdilek"></label>
+   <div id="seLogoAlan">${seLogoHtml()}</div>
+   <label class="field"><span>Açıklama</span><input id="seAc" value="${esc(d.aciklama)}" placeholder="ör. 50x90 Kadife Havlu"></label>
+   <label class="field"><span>Fiyat (₺)</span><input id="seFy" inputmode="decimal" value="${esc(d.fiyatK?(d.fiyatK/100).toFixed(2).replace('.',','):'')}"><small class="muted">Yalnızca etikete yazılır; ürün fiyatı değişmez.</small></label>
+   <label class="field"><span>Alt satır</span><input id="seAlt" value="${esc(d.alt)}"></label>
+   <div class="field"><span>Boyut</span>${SEG('seBoy',Object.entries(SE_BOY).map(([k,v])=>[k,v.ad]),d.boy,1)}</div>
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button><button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
+   <input type="file" id="seLogoIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>`);
+  setTimeout(()=>{const bag=(sel,k,f)=>{const e=$(sel);if(e)e.addEventListener('input',()=>{SE[k]=f?f(e.value):e.value;seOnizle()})};
+    bag('#seMag','magaza');bag('#seAc','aciklama');bag('#seAlt','alt');bag('#seFy','fiyatK',v=>{const m=String(v).trim().replace(/\./g,'').match(/^(\d{1,7})(?:,(\d{1,2}))?$/);return m?parseInt(m[1],10)*100+parseInt((m[2]||'0').padEnd(2,'0'),10):0});
+    const mk=$('#seMarka');if(mk){mk.addEventListener('input',()=>{SE.marka=mk.value;seOnizle()});mk.addEventListener('change',()=>{const al=$('#seLogoAlan');if(al){al.innerHTML=seLogoHtml();seLogoBagla()}})}
+    seLogoBagla();
+    $('#seLogoIn')?.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!SE.marka.trim())return toast('Önce marka adını yazın.',1);
+      try{const img=await seLogoHazirla(f);await put('media','mlogo-'+seSlug(SE.marka),{img,marka:SE.marka.trim(),at:nowISO()});SE.logo=true;toast('Logo kaydedildi');seAc()}catch(x){toast('Logo işlenemedi.',1)}});
+    seOnizle()},0)}
+async function seLogoHazirla(f){if(f.size>3e6)throw new Error('büyük');const b=await createImageBitmap(f),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/png')}
+let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
+A.seLogoYukle=()=>{if(ADMIN)$('#seLogoIn')?.click()};
+A.seLogoSil=async()=>{if(!ADMIN||!SE)return;const k='mlogo-'+seSlug(SE.marka);if(!S.media||!S.media[k])return;await del('media',k);SE.logo=false;toast('Logo kaldırıldı');seAc()};
+const seSeg=A.seg;A.seg=function(b,...r){if(b&&b.dataset&&b.dataset.k==='seBoy'){SE.boy=b.dataset.v;seAc();return}return seSeg.call(this,b,...r)};
+async function seKaydetMarka(){const p=S.products[SE.id];if(!p)return;const m=SE.marka.trim();if((p.marka||'')!==m){const x={...clone(p),marka:m};delete x.id;try{await put('products',SE.id,x)}catch(e){}}}
+const seAd=ext=>'MARIFA_SepetEtiketi_'+(String(S.products[SE.id]?.name||'urun').replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]+/g,'_').slice(0,40))+'.'+ext;
+A.sePng=async()=>{if(!SE)return;const cv=await seCiz(SE,await seLogo(SE.marka));const bl=await new Promise(ok=>cv.toBlob(ok,'image/png'));await seKaydetMarka();await saveOk(seAd('png'),await bl.arrayBuffer())};
+A.sePdf=async()=>{if(!SE)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
+  toast('PDF hazırlanıyor…');const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka)),url=cv.toDataURL('image/jpeg',.95),{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'});
+  const sut=B.a4===6?2:1,sat=B.a4===6?3:2,gx=(210-sut*B.mmW)/(sut+1),gy=(297-sat*B.mmH)/(sat+1);pdf.setDrawColor(180);pdf.setLineWidth(.2);
+  for(let r=0;r<sat;r++)for(let c=0;c<sut;c++){const px=gx+c*(B.mmW+gx),py=gy+r*(B.mmH+gy);pdf.addImage(url,'JPEG',px,py,B.mmW,B.mmH);
+    [[px,py],[px+B.mmW,py],[px,py+B.mmH],[px+B.mmW,py+B.mmH]].forEach(([a,b2])=>{const sx=a===px?-1:1,sy=b2===py?-1:1;pdf.line(a+sx*1.5,b2,a+sx*5,b2);pdf.line(a,b2+sy*1.5,a,b2+sy*5)})}
+  await seKaydetMarka();await saveOk(seAd('pdf'),pdf.output('arraybuffer'))};
+A.seVars=async()=>{if(!ADMIN||!SE)return;await put('settings','main',{...clone(SET()),sepetMagaza:SE.magaza.trim(),sepetAlt:SE.alt.trim()}).catch(()=>{});toast('Varsayılan kaydedildi')};
+/* --- düğmeler: ürün listesi satırları ve ürün kartı --- */
+(()=>{const st=document.createElement('style');st.textContent=`.seSat{display:flex;align-items:stretch;gap:6px}.seSat>button.row{flex:1;min-width:0}.seSat>.seBtn{flex:0 0 auto;width:48px;border-radius:12px;background:var(--fill);border:0;font-size:20px;cursor:pointer}.seSat>.seBtn:hover{filter:brightness(.96)}`;document.head.appendChild(st)})();
+const render69=render;render=function(...a){const r=render69.apply(this,a);try{const v=$('#view');if(v&&route()==='urunler'&&SE_IZIN())v.querySelectorAll('.list>button.row[data-a="prod"][data-id]').forEach(rw=>{if(rw.parentElement.classList.contains('seSat'))return;const w=document.createElement('div');w.className='seSat';rw.before(w);w.appendChild(rw);const b=document.createElement('button');b.type='button';b.className='seBtn';b.dataset.a='sepetEtiket';b.dataset.id=rw.dataset.id;b.title='Sepet etiketi yazdır';b.setAttribute('aria-label','Sepet etiketi yazdır: '+(S.products[rw.dataset.id]?.name||''));b.textContent='🧺';w.appendChild(b)})}catch(e){console.error(e)}return r};
+const prodSheet69=prodSheet;prodSheet=function(id,...r){const x=prodSheet69.call(this,id,...r);try{if(id&&S.products[id]&&SE_IZIN()){const sb=$('#shB');if(sb&&!sb.querySelector('[data-a="sepetEtiket"]')){const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.a='sepetEtiket';b.dataset.id=id;b.textContent='🧺 Sepet etiketi yazdır';b.style.marginBottom='10px';sb.prepend(b)}}}catch(e){console.error(e)}return x};
