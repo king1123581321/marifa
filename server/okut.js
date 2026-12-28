@@ -18,7 +18,7 @@ module.exports = function (X) {
     return out;
   }
   function urunBul(kod) {
-    for (const [p, x] of DOCS) if (p.startsWith('products/')) { const d = x.d || {}; if ([d.bc, d.tyBc].some(b => b && String(b).trim() === kod)) return { ad: String(d.name || '').slice(0, 80), v: [d.color, d.size].filter(Boolean).join(' · ').slice(0, 60), fiyatK: d.priceK || 0, metre: d.unit === 'metre' }; }
+    for (const [p, x] of DOCS) if (p.startsWith('products/')) { const d = x.d || {}; if ([d.bc, d.tyBc, ...(Array.isArray(d.kodlar) ? d.kodlar : [])].some(b => b && String(b).trim().toUpperCase() === kod.toUpperCase())) return { ad: String(d.name || '').slice(0, 80), v: [d.color, d.size].filter(Boolean).join(' · ').slice(0, 60), fiyatK: d.priceK || 0, metre: d.unit === 'metre' }; }
     return null;
   }
   const magaza = () => ((DOCS.get('settings/main') || {}).d || {}).name || 'MARİFA';

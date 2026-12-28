@@ -73,7 +73,10 @@ function iStat(i){const t=today();if(i.off)return['Mahsup','b-blue'];if(i.paid>=
 function delStat(o){const need=(o.lines||[]).reduce((a,l)=>a+l.qty-(l.ret||0),0),got=(o.lines||[]).reduce((a,l)=>a+Math.min(l.del||0,l.qty-(l.ret||0)),0);if(o.status==='cancel')return['İptal','b-bad'];if(need===0)return['İade edildi','b-blue'];if(got>=need)return['Teslim edildi','b-ok'];if(got>0)return['Kısmi teslim','b-warn'];return['Teslim bekliyor','b-warn']}
 const cname=id=>S.customers[id]?.name||'Perakende müşteri';
 const pvar=p=>[p.vno?'Var. '+p.vno:'',p.color,p.size].filter(Boolean).join(' · ');
-const byBC=bc=>Object.entries(S.products).find(([,p])=>p.bc===bc);
+/* Ana barkod (bc) önce; yoksa ürünün ek kodları (tedarikçi etiketi, eski barkod: p.kodlar) ve pazaryeri barkodu (tyBc) */
+const bcNorm=x=>String(x??'').trim().replace(/\s+/g,'').toLocaleUpperCase('tr');
+const byBC=bc=>{const e=Object.entries(S.products);const k=bcNorm(bc);if(!k)return undefined;return e.find(([,p])=>p.bc===bc)||e.find(([,p])=>bcNorm(p.bc)===k)||e.find(([,p])=>Array.isArray(p.kodlar)&&p.kodlar.some(c=>bcNorm(c)===k))||e.find(([,p])=>p.tyBc&&bcNorm(p.tyBc)===k)};
+const kodlarAl=t=>[...new Set(String(t||'').split(/[,;\n]+/).map(x=>x.trim().replace(/\s+/g,'')).filter(x=>/^[\x21-\x7e]{3,40}$/.test(x)))].slice(0,10);
 const parcaBC=bc=>Object.entries(S.parca).find(([,x])=>x.bc===bc&&x.st==='stok');
 const bcUsed=bc=>byBC(bc)||Object.values(S.parca).some(x=>x.bc===bc)||Object.values(S.rolls).some(x=>x.bc===bc);
 function newEAN(){for(let k=0;k<50;k++){let d='2'+String(Date.now()%1e6).padStart(6,'0')+String(Math.floor(Math.random()*1e5)).padStart(5,'0');d+=eanCheck(d);if(!bcUsed(d))return d}}

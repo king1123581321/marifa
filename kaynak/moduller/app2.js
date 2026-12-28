@@ -28,6 +28,7 @@ function prodSheet(id,preBC){
    <label class="field"><span>Renk / desen</span><input name="color" value="${esc(p.color||'')}"></label>
    <label class="field"><span>Beden / ölçü / en</span><input name="size" value="${esc(p.size||'')}"></label></div>
    <label class="field"><span>Barkod (boş bırakılırsa otomatik üretilir)</span><input name="bc" inputmode="numeric" value="${esc(p.bc||'')}"></label>
+   <label class="field"><span>Ek barkodlar / tedarikçi etiket kodları (virgülle)</span><input name="kodlar" autocapitalize="characters" spellcheck="false" placeholder="ör. 156050486" value="${esc((p.kodlar||[]).join(', '))}"><small class="muted">Toptancının etiketindeki kod okutulunca da bu ürün bulunur (satış, Fiyat gör).</small></label>
    <div class="cols"><label class="field"><span>Satış fiyatı (₺${u==='m'?' / metre':''})</span><input name="price" inputmode="decimal" required value="${p.priceK!=null?esc(nf.format(p.priceK/100)):''}"></label>
    ${ADMIN?`<label class="field"><span>Maliyet (₺, KDV hariç${u==='m'?', metre':''})</span><input name="cost" inputmode="decimal" value="${ck!=null?esc(nf.format(ck/100)):''}"></label><label class="field"><span>Tedarikçi</span><input name="sup" value="${esc(cs.sup||'')}"></label>`:''}
    <label class="field"><span>KDV %</span><input name="kdv" inputmode="numeric" value="${esc(p.kdv??KDV(p.cat))}"></label>
@@ -44,9 +45,10 @@ function prodSheet(id,preBC){
     let bc=(f.bc||'').trim();if(!bc)bc=newEAN();
     if(/^\d{13}$/.test(bc)&&!eanOk(bc)&&!(await ask('Barkodun kontrol hanesi hatalı görünüyor. Yine de kaydedilsin mi?','Kaydet')))return false;
     const dup=byBC(bc);if(dup&&dup[0]!==id)return toast('Bu barkod başka bir üründe kayıtlı: '+dup[1].name,1);
+    const kodlar=kodlarAl(f.kodlar).filter(k=>k!==bc);for(const k of kodlar){const d=byBC(k);if(d&&d[0]!==id)return toast(k+' kodu başka bir üründe kayıtlı: '+d[1].name,1)}
     const kdv=parseInt(f.kdv);
     if((f.unit||(id&&S.products[id].unit))==='metre'&&!(f.vno||'').trim())return toast('Kumaşın varyant numarasını yazın (etiketteki V-90 gibi).',1);
-    const pid=id||rid(),o={...(id?clone(S.products[id]):{at:nowISO(),stock0:Math.max(0,parseQ(f.stock0,uu)||0)}),name,cat:f.cat,unit,vno:(f.vno||'').trim(),color:f.color.trim(),size:f.size.trim(),bc,priceK:price,min:Math.max(0,parseQ(f.min,uu)||0),kdv:Number.isFinite(kdv)?kdv:KDV(f.cat)};
+    const pid=id||rid(),o={...(id?clone(S.products[id]):{at:nowISO(),stock0:Math.max(0,parseQ(f.stock0,uu)||0)}),name,cat:f.cat,unit,vno:(f.vno||'').trim(),color:f.color.trim(),size:f.size.trim(),bc,kodlar,priceK:price,min:Math.max(0,parseQ(f.min,uu)||0),kdv:Number.isFinite(kdv)?kdv:KDV(f.cat)};
     if(!(await put('products',pid,o)))return false;
     if(ADMIN&&f.cost!=null){const cv=f.cost.trim()?parseTL(f.cost):null;if(cv!=null&&cv>=0)await saveCost(pid,cv,f.sup.trim(),'Elle')}
     toast('Ürün kaydedildi');return true});
@@ -173,6 +175,7 @@ function reviewInvoice(){
       if(!l.adjId){const aid=rid();if(!(await put('adj',aid,{pid,qty:l.qty,why:'Faturadan mal kabul'+(no?' ('+no+')':''),at,date})))break;l.adjId=aid}
       if(l.costK>0)await saveCost(pid,l.costK,sup,'Fatura '+no);
       if(l.code&&sup)await put('smap',smKey(sup,l.code),{pid,sup,code:l.code});
+      {const pp=S.products[pid];if(pp){const ek=[l.code,l.bc].map(x=>String(x||'').trim().replace(/\s+/g,'')).filter(x=>x&&x!==pp.bc&&/^[\x21-\x7e]{3,40}$/.test(x)&&!(pp.kodlar||[]).includes(x)&&!byBC(x));if(ek.length){const x={...clone(pp),kodlar:[...(pp.kodlar||[]),...ek].slice(0,10)};delete x.id;await put('products',pid,x)}}}
       l.doneId=pid;n++}}finally{INV.calisiyor=0}
     note('');if(n<lines.length){yaz('Kaldığı yerden devam et');toast(n+'/'+lines.length+' satır stoğa alındı; bağlantı kesildi. “Kaldığı yerden devam et”e basın, işlenenler tekrar eklenmez.',1);return false}
     await put('invoices',rid(),{sup,no,date,net:INV.net,gross:INV.gross,n,at});
