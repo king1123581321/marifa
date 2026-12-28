@@ -33,9 +33,12 @@ Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). un
 /* Okuma hatası kartın içinde kalıcı yazılsın (bildirim kısa sürede kayboluyor) */
 function fatHata(m){let e=document.getElementById('fatHataK');if(!m){e&&e.remove();return}const b=document.querySelector('#fatOku,[data-a=fatOku]');if(!e&&b){e=document.createElement('p');e.id='fatHataK';e.setAttribute('role','alert');e.style.cssText='color:var(--red);font-weight:600;margin:8px 0';b.insertAdjacentElement('afterend',e)}if(e)e.textContent=m}
 A.fatOku=async b=>{if(!FAT.sayfa.length)return;b.disabled=true;const n=FAT.sayfa.length,parca=[],hatalar=[];
-  try{for(let i=0;i<n;i++){b.textContent=`Okunuyor… ${i+1}/${n} sayfa`;const blob=await urlBlob(FAT.sayfa[i].url);
+  try{/* aynı anda 2 sayfa okunur; sonuçlar sayfa sırasıyla birleşir */const sonuc=new Array(n);let sira=0,biten=0;b.textContent=`Okunuyor… 0/${n} sayfa`;
+    const isci=async()=>{while(sira<n){const i=sira++;const blob=await urlBlob(FAT.sayfa[i].url);
       let r,neden='';try{r=await SM.json(FAT_PROMPT,{images:[blob],modelTier:'default'})}catch(e){r=null;neden=String((e&&(e.message||e.code))||'').slice(0,200)}
-      if(r&&Array.isArray(r.lines))parca.push(r);else{hatalar.push(neden);toast((i+1)+'. sayfa okunamadı'+(neden?': '+neden:'; daha net çekip tekrar deneyin.'),1)}}
+      if(r&&Array.isArray(r.lines))sonuc[i]=r;else{hatalar.push(neden);toast((i+1)+'. sayfa okunamadı'+(neden?': '+neden:'; daha net çekip tekrar deneyin.'),1)}
+      biten++;b.textContent=`Okunuyor… ${biten}/${n} sayfa`}};
+    await Promise.all([isci(),isci()]);sonuc.forEach(r=>r&&parca.push(r));
     if(!parca.length){b.disabled=false;b.textContent='✦ Tekrar dene';const ns=[...new Set(hatalar.filter(Boolean))];fatHata(ns.length?'Hiçbir sayfa okunamadı. Neden: '+ns.join(' · '):'Hiçbir sayfa okunamadı. Fotoğrafları daha net, düz ve ışıklı çekip tekrar deneyin.');return}
     fatHata('');
     const ilk=k=>parca.map(k).find(v=>v&&String(v).trim()),top=parca.map(p=>p.totals||{}).sort((a,b)=>(num(b.gross)||0)-(num(a.gross)||0))[0]||{};

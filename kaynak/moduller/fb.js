@@ -31,7 +31,7 @@ const DLX={save:async({filename,data})=>{
 /* ---- Fatura / etiket okuma: isteğe bağlı sunucu fonksiyonu ---- */
 const AI={limits:async()=>({images:{maxCount:2}}),json:async(prompt,opts)=>{
   const imgs=[];for(const f of ((opts&&opts.images)||[]).slice(0,2)){const d=await thumb(f,1600);imgs.push({type:'image/jpeg',data:d.split(',')[1]})}
-  const tok=await ME.getIdToken();let r,j=null;try{r=await fetch(window.MARIFA_AI_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({prompt,images:imgs})});j=await r.json()}catch(e){throw {code:'upstream_error'}}
+  const tok=await ME.getIdToken();let r,j=null;try{r=await fetch(window.MARIFA_AI_URL,{method:'POST',signal:AbortSignal.timeout(270e3),headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({prompt,images:imgs})});j=await r.json()}catch(e){throw {code:'upstream_error',message:e&&e.name==='TimeoutError'?'Yapay zekâ 4,5 dakikada yanıt vermedi':'Sunucuya ulaşılamadı (internet bağlantısını kontrol edin)'}}
   if(!r.ok||!j||j.error)throw {code:r.status===403?'not_granted':'upstream_error',message:j&&j.error};return j}};
 
 /* ---- Giriş ekranı ---- */
