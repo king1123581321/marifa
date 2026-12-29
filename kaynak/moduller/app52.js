@@ -148,3 +148,31 @@ A.seVars=async()=>{if(!ADMIN||!SE)return;await put('settings','main',{...clone(S
 (()=>{const st=document.createElement('style');st.textContent=`.seSat{display:flex;align-items:stretch;gap:6px}.seSat>button.row{flex:1;min-width:0}.seSat>.seBtn{flex:0 0 auto;width:48px;border-radius:12px;background:var(--fill);border:0;font-size:20px;cursor:pointer}.seSat>.seBtn:hover{filter:brightness(.96)}`;document.head.appendChild(st)})();
 const render69=render;render=function(...a){const r=render69.apply(this,a);try{const v=$('#view');if(v&&route()==='urunler'&&SE_IZIN())v.querySelectorAll('.list>button.row[data-a="prod"][data-id]').forEach(rw=>{if(rw.parentElement.classList.contains('seSat'))return;const w=document.createElement('div');w.className='seSat';rw.before(w);w.appendChild(rw);const b=document.createElement('button');b.type='button';b.className='seBtn';b.dataset.a='sepetEtiket';b.dataset.id=rw.dataset.id;b.title='Sepet etiketi yazdır';b.setAttribute('aria-label','Sepet etiketi yazdır: '+(S.products[rw.dataset.id]?.name||''));b.textContent='🧺';w.appendChild(b)})}catch(e){console.error(e)}return r};
 const prodSheet69=prodSheet;prodSheet=function(id,...r){const x=prodSheet69.call(this,id,...r);try{if(id&&S.products[id]&&SE_IZIN()){const sb=$('#shB');if(sb&&!sb.querySelector('[data-a="sepetEtiket"]')){const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.a='sepetEtiket';b.dataset.id=id;b.textContent='🧺 Sepet etiketi yazdır';b.style.marginBottom='10px';sb.prepend(b)}}}catch(e){console.error(e)}return x};
+/* --- Etiket sepeti: ürün listesindeki 🧺 ürünü sepete ekler; 6 ürün olunca 10×10 cm 6'lı etiket yazdırma penceresi açılır.
+   Sepet bu cihazda tutulur (tarayıcı belleği); fiyatlar yazdırma anında ürün kaydından okunur. */
+const ES_ANAHTAR='marifa.etiketSepeti';
+const esAl=()=>{try{const a=JSON.parse(localStorage.getItem(ES_ANAHTAR)||'[]');return Array.isArray(a)?a.filter(id=>S.products[id]).slice(0,60):[]}catch(e){return UI.esBellek||[]}};
+const esYaz=a=>{UI.esBellek=a;try{localStorage.setItem(ES_ANAHTAR,JSON.stringify(a))}catch(e){}};
+A.esEkle=b=>{if(!SE_IZIN())return;const id=b.dataset.id;if(!S.products[id])return;const a=esAl();a.push(id);esYaz(a);const n=a.length;
+  if(n%6===0){toast('Etiket sepeti doldu: '+n+' ürün · yazdırma açılıyor');esAc()}else{toast('Etiket sepetine eklendi · '+(n%6)+'/6');esRozet()}};
+function esRozet(){const v=$('#view');if(!v||route()!=='urunler')return;let r=$('#esRozet');const n=esAl().length;
+  if(!n){r&&r.remove();return}
+  if(!r){r=document.createElement('button');r.type='button';r.id='esRozet';r.className='btn p';r.dataset.a='esAc';r.style.cssText='position:sticky;top:8px;z-index:20;margin:0 0 10px;display:inline-flex;gap:8px;align-items:center';v.prepend(r)}
+  r.textContent=`🧺 Etiket sepeti: ${n} ürün${n>=6?' · Yazdır':' · '+(n%6)+'/6'}`;r.setAttribute('aria-label','Etiket sepeti, '+n+' ürün')}
+A.esAc=()=>esAc();
+function esAc(){const a=esAl(),n=a.length,tam=Math.floor(n/6);
+  sheet('Etiket sepeti',`<p class="muted" style="margin-top:0">Her 10 × 10 cm etikete 6 küçük fiyat etiketi basılır. ${n<6?`Yazdırmak için ${6-n} ürün daha ekleyin (ürün listesindeki 🧺).`:`${tam} etiket (${tam*6} ürün) yazdırılmaya hazır.`}</p>
+   <div class="list">${a.map((id,i)=>{const p=S.products[id];return `<div class="row"><div class="m"><div class="t">${i+1}. ${esc(p.name)}</div><div class="d">${esc(pvar(p))} · ${esc(seFiyat(p.priceK,U(p)))}</div></div><button type="button" class="btn s" data-a="esSil" data-i="${i}" aria-label="${esc(p.name)} çıkar">×</button></div>${(i+1)%6===0&&i<n-1?'<hr style="border:0;border-top:1px dashed var(--line);margin:6px 0">':''}`}).join('')||'<p class="empty">Sepet boş.</p>'}</div>
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır</button><button type="button" class="btn" data-a="esPdf">PDF (${tam} etiket)</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
+   ${n>=6?'<p class="muted" style="font-size:13px">Yazdırma penceresinde Argox yazıcısını seçin; kâğıt 100 × 100 mm, ölçek %100, kenar boşluğu Yok.</p>':''}`)}
+A.esSil=b=>{const a=esAl();a.splice(+b.dataset.i,1);esYaz(a);esAc();esRozet()};
+A.esBosalt=async()=>{if(!(await ask('Etiket sepeti boşaltılsın mı?','Boşalt',1)))return;esYaz([]);esAc();esRozet()};
+const esVeri=ids=>({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'t6',logo:false});
+A.esYazdir=async()=>{const a=esAl();if(a.length<6)return;const ids=a.slice(0,6),cv=await seCiz(esVeri(ids)),B=SE_BOY.t6;
+  if(window.MARIFA_DESKTOP||!/claude\.ai|claudeusercontent/.test(location.host))await seYazdir(cv,B);else{await A.esPdf();}
+  setTimeout(async()=>{if(await ask('Etiket düzgün basıldı mı? Basılan 6 ürün sepetten çıkarılsın.','Evet, çıkar')){esYaz(esAl().slice(6));esAc();esRozet()}},1500)};
+A.esPdf=async()=>{const a=esAl(),tam=Math.floor(a.length/6);if(!tam)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
+  const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:[100,100]});for(let i=0;i<tam;i++){if(i)pdf.addPage([100,100]);const cv=await seCiz(esVeri(a.slice(i*6,i*6+6)));pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,100,100)}
+  await saveOk('MARIFA_EtiketSepeti_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'))};
+/* ürün listesi düğmesi artık etiket sepetine ekler; tek ürün etiketi ürün kartındaki düğmeyle */
+const render70=render;render=function(...a){const r=render70.apply(this,a);try{if(route()==='urunler'){document.querySelectorAll('#view .seSat>.seBtn[data-a="sepetEtiket"]').forEach(b=>{b.dataset.a='esEkle';b.title='Etiket sepetine ekle';b.setAttribute('aria-label','Etiket sepetine ekle: '+(S.products[b.dataset.id]?.name||''))});esRozet()}}catch(e){console.error(e)}return r};
