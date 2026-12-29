@@ -44,7 +44,7 @@ async def senaryo(b):
     bekle(await sp.locator('.pn .kb').count() == (1 if odeme else 0), 'ücretsiz kargo çubuğu yalnızca kargolu satışta')
     await sp.click('[data-x=kapat]'); await sp.wait_for_timeout(300)
     await sp.click('.card .tl >> nth=1'); await sp.wait_for_timeout(300); await sp.click('[data-x=kapat]'); await sp.wait_for_timeout(300)
-    bekle(await sp.locator('h2.bas').count() == 1 and await sp.locator('main .serit button').count() >= 2, '“Son baktıklarınız”')
+    bekle(await sp.locator('h2.bas', has_text='Son baktıklarınız').count() == 1 and await sp.locator('main .serit button').count() >= 2, '“Son baktıklarınız”')
     await sp.check('[data-stokta]'); await sp.wait_for_timeout(300)
     bekle(await sp.locator('.card .sold').count() == 0, 'yalnızca stoktakiler')
     # Perde hesaplayıcı (cm, tam sayı)
