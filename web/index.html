@@ -7902,8 +7902,9 @@ A.esAc=()=>esAc();
 function esAc(){const a=esAl(),n=a.length,tam=Math.floor(n/6);
   sheet('Etiket sepeti',`<p class="muted" style="margin-top:0">Her 10 × 10 cm etikete 6 küçük fiyat etiketi basılır. ${n<6?`Yazdırmak için ${6-n} ürün daha ekleyin (ürün listesindeki 🧺).`:`${tam} etiket (${tam*6} ürün) yazdırılmaya hazır.`}</p>
    <div class="list">${a.map((id,i)=>{const p=S.products[id];return `<div class="row"><div class="m"><div class="t">${i+1}. ${esc(p.name)}</div><div class="d">${esc(pvar(p))} · ${esc(seFiyat(p.priceK,U(p)))}</div></div><button type="button" class="btn s" data-a="esSil" data-i="${i}" aria-label="${esc(p.name)} çıkar">×</button></div>${(i+1)%6===0&&i<n-1?'<hr style="border:0;border-top:1px dashed var(--line);margin:6px 0">':''}`}).join('')||'<p class="empty">Sepet boş.</p>'}</div>
-   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır</button><button type="button" class="btn" data-a="esPdf">PDF (${tam} etiket)</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
-   ${n>=6?'<p class="muted" style="font-size:13px">Yazdırma penceresinde Argox yazıcısını seçin; kâğıt 100 × 100 mm, ölçek %100, kenar boşluğu Yok.</p>':''}`)}
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır (etiket yazıcısı)</button><button type="button" class="btn" data-a="esPdf">PDF 10×10 (${tam} etiket)</button>`:''}${n?`<button type="button" class="btn${n>=6?'':' p'}" data-a="esA4">🖨 A4 yazıcı (Epson vb.) · ${Math.ceil(n/6)} sayfa</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
+   ${n>=6?'<p class="muted" style="font-size:13px">Etiket yazıcısı: Argox yazıcısını seçin; kâğıt 100 × 100 mm, ölçek %100, kenar boşluğu Yok.</p>':''}
+   ${n?'<p class="muted" style="font-size:13px">A4 yazıcı: A4 yapışkanlı etiket kâğıdına her sayfaya 6 renkli etiket (10 × 7 cm) basılır. Yazdırırken kâğıt A4, ölçek %100 (“Gerçek boyut”) seçin; kesim çizgilerinden kesin.</p>':''}`)}
 A.esSil=b=>{const a=esAl();a.splice(+b.dataset.i,1);esYaz(a);esAc();esRozet()};
 A.esBosalt=async()=>{if(!(await ask('Etiket sepeti boşaltılsın mı?','Boşalt',1)))return;esYaz([]);esAc();esRozet()};
 const esVeri=ids=>({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'t6',logo:false});
@@ -7913,6 +7914,14 @@ A.esYazdir=async()=>{const a=esAl();if(a.length<6)return;const ids=a.slice(0,6),
 A.esPdf=async()=>{const a=esAl(),tam=Math.floor(a.length/6);if(!tam)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:[100,100]});for(let i=0;i<tam;i++){if(i)pdf.addPage([100,100]);const cv=await seCiz(esVeri(a.slice(i*6,i*6+6)));pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,100,100)}
   await saveOk('MARIFA_EtiketSepeti_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'))};
+/* A4 (mürekkepli/lazer yazıcı): sepetteki ürünler 10×7 cm renkli etiket olarak her A4'e 6 adet; kesim işaretli */
+A.esA4=async()=>{const a=esAl();if(!a.length)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
+  toast('A4 etiketler hazırlanıyor…');const B=SE_BOY.k,{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'}),gx=(210-2*B.mmW)/3,gy=(297-3*B.mmH)/4;pdf.setDrawColor(180);pdf.setLineWidth(.2);
+  for(let i=0;i<a.length;i++){if(i&&i%6===0)pdf.addPage();const k=i%6,c=k%2,r=Math.floor(k/2),px=gx+c*(B.mmW+gx),py=gy+r*(B.mmH+gy),p=S.products[a[i]];
+    const d={...seVarsayilan(p),id:a[i],boy:'k',logo:true},cv=await seCiz(d,await seLogo(d.marka));pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',px,py,B.mmW,B.mmH);
+    [[px,py],[px+B.mmW,py],[px,py+B.mmH],[px+B.mmW,py+B.mmH]].forEach(([x0,y0])=>{const sx=x0===px?-1:1,sy=y0===py?-1:1;pdf.line(x0+sx*1.5,y0,x0+sx*5,y0);pdf.line(x0,y0+sy*1.5,x0,y0+sy*5)})}
+  await saveOk('MARIFA_Etiketler_A4_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'));
+  setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},1500)};
 /* ürün listesi düğmesi artık etiket sepetine ekler; tek ürün etiketi ürün kartındaki düğmeyle */
 const render70=render;render=function(...a){const r=render70.apply(this,a);try{if(route()==='urunler'){document.querySelectorAll('#view .seSat>.seBtn[data-a="sepetEtiket"]').forEach(b=>{b.dataset.a='esEkle';b.title='Etiket sepetine ekle';b.setAttribute('aria-label','Etiket sepetine ekle: '+(S.products[b.dataset.id]?.name||''))});esRozet()}}catch(e){console.error(e)}return r};
 

@@ -21,6 +21,11 @@ async def senaryo(b):
     async with pg.expect_download(timeout=60000) as dl: await pg.click('[data-a=esPdf]')
     d = await dl.value; pdf = open(await d.path(), 'rb').read()
     bekle(pdf[:4] == b'%PDF' and b'283.46' in pdf, 'etiket sepeti PDF 10×10')
+    async with pg.expect_download(timeout=60000) as dl: await pg.click('[data-a=esA4]')
+    d = await dl.value; pdf = open(await d.path(), 'rb').read()
+    bekle(pdf[:4] == b'%PDF' and b'595.27' in pdf and 'A4' in d.suggested_filename, 'etiket sepeti A4 PDF (Epson)')
+    await pg.wait_for_timeout(1800); ok = pg.locator('#dlgOk')
+    if await ok.count(): await pg.click('#dlgCancel') if await pg.locator('#dlgCancel').count() else None
     await E("__x.closeSheet()")
     pid = await pg.locator('#view .seSat [data-a=esEkle]').first.get_attribute('data-id')
     await E(f"__x.A.sepetEtiket({{dataset:{{id:'{pid}'}}}})"); await pg.wait_for_selector('#seOn', timeout=5000); await pg.wait_for_timeout(800)
