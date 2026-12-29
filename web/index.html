@@ -7746,7 +7746,7 @@ const render68=render;render=function(...a){const r=render68.apply(this,a);try{c
    - Marka logosu isteğe bağlı: kullanıcının yüklediği dosya `media/mlogo-<marka>` (PNG, saydamlık korunur). Program logo çizmez.
    - Fiyat kuruştan yazılır; maliyet yazılmaz. Müşteri ekranı ve fiyat izni olmayan terzi kullanamaz. */
 const SE_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPrice);
-const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1},t6:{ad:'10 × 10 cm · 6’lı küçük etiket',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1,alti:1}};
+const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1},t6:{ad:'10 × 10 cm · 6’lı küçük etiket',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1,alti:1},r6:{ad:'10 × 10 cm · 6’lı renkli (Epson)',w:1181,h:1181,mmW:100,mmH:100,a4:0,renkli6:1,alti:1}};
 /* t: termal etiket yazıcısı (ör. Argox OS-2140D, 203 dpi = 8 nokta/mm). Yalnızca siyah-beyaz: doku, gölge ve gri dolgu yok; fiyat hapı çerçeveli. */
 const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+' TL'+(u==='m'?' / metre':'')};
@@ -7759,7 +7759,7 @@ function seAralik(x,t,px,yy,ara,hiza){/* harf aralıklı yazı (canvas letterSpa
   if('letterSpacing' in x){x.letterSpacing=ara+'px';const w=x.measureText(t).width-ara;x.textAlign='left';x.fillText(t,hiza==='c'?px-w/2:px,yy);x.letterSpacing='0px';return w}
   const ws=[...t].map(c=>x.measureText(c).width),w=ws.reduce((a,b)=>a+b,0)+ara*(ws.length-1);let cx=hiza==='c'?px-w/2:px;x.textAlign='left';[...t].forEach((c,i)=>{x.fillText(c,cx,yy);cx+=ws[i]+ara});return w}
 function seSigdir(x,t,font,max,start,ara){let s=start;for(;s>16;s-=2){x.font=font.replace('§',s);const w=('letterSpacing' in x)?(x.letterSpacing=ara(s)+'px',x.measureText(t).width):x.measureText(t).width+ara(s)*(t.length-1);if('letterSpacing' in x)x.letterSpacing='0px';if(w<=max)break}return s}
-async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)return seCizTermal(d,logoImg,B);const W=B.w,H=B.h,k=W/1772,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)return seCizTermal(d,logoImg,B);if(B.renkli6)return seCizRenkli6(d,B);const W=B.w,H=B.h,k=W/1772,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   /* kâğıt */
   const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#F7F2EA');g.addColorStop(1,'#EFE8DC');x.fillStyle=g;x.fillRect(0,0,W,H);
   /* ışık-gölge bantları (pencere ışığı) */
@@ -7781,12 +7781,12 @@ async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)retu
   if(logoImg&&d.logo){const mh=H*.2,mw=W*.55,o=Math.min(mw/logoImg.width,mh/logoImg.height);const lw2=logoImg.width*o,lh=logoImg.height*o;x.drawImage(logoImg,ic-lw2/2,yMarkaOrta-lh/2-10*k,lw2,lh);yAlt=yMarkaOrta+lh/2+Math.round(58*k)}
   else{const mk=String(d.marka||'').toLocaleUpperCase('tr');if(mk){fs=seSigdir(x,mk,'500 §px '+SE_SERIF,max,Math.round(96*k),s=>s*.2);x.font=`500 ${fs}px ${SE_SERIF}`;seAralik(x,mk,ic,Math.round(yMarkaOrta+fs*.35),fs*.2,'c');yAlt=Math.round(yMarkaOrta+fs*.35+84*k)}else yAlt=Math.round(yMarkaOrta+20*k)}
   /* açıklama */
-  if(d.aciklama){fs=seSigdir(x,d.aciklama,'400 §px '+SE_SANS,max,Math.round(50*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,yAlt);yAlt+=Math.round(30*k)}
+  if(d.aciklama){fs=seSigdir(x,d.aciklama,(d.mini?'600':'400')+' §px '+SE_SANS,max,Math.round((d.mini?70:50)*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,yAlt);yAlt+=Math.round(30*k)}
   /* fiyat hapı */
-  const fy=seFiyat(d.fiyatK,d.u);if(fy){const yP=Math.max(yAlt+Math.round(40*k),H*.66);x.font=`700 ${Math.round(98*k)}px ${SE_SERIF}`;x.textAlign='center';const tw=x.measureText(fy).width,ph=Math.round(150*k),pw=tw+Math.round(150*k),px=ic-pw/2,py=yP;
-    x.fillStyle='#D9CCB7';x.beginPath();if(x.roundRect)x.roundRect(px,py,pw,ph,ph/2);else x.rect(px,py,pw,ph);x.fill();x.fillStyle=ink;x.fillText(fy,ic,py+ph/2+Math.round(34*k))}
+  const fy=seFiyat(d.fiyatK,d.u);if(fy){const yP=Math.max(yAlt+Math.round(40*k),H*.66);const fF=d.mini?150:98;x.font=`700 ${Math.round(fF*k)}px ${SE_SERIF}`;x.textAlign='center';const tw=x.measureText(fy).width,ph=Math.round((d.mini?210:150)*k),pw=Math.min(W-2*m2-40*k,tw+Math.round(150*k)),px=ic-pw/2,py=yP;
+    x.fillStyle='#D9CCB7';x.beginPath();if(x.roundRect)x.roundRect(px,py,pw,ph,ph/2);else x.rect(px,py,pw,ph);x.fill();x.fillStyle=ink;x.fillText(fy,ic,py+ph/2+Math.round((d.mini?52:34)*k))}
   /* alt bilgi */
-  if(d.alt){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
+  if(d.alt&&!d.mini){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
   x.textAlign='left';return cv}
 /* 6'lı: 10×10 cm etiket 2 sütun × 3 satır küçük fiyat etiketine bölünür (her biri ~50 × 33 mm); kesim çizgileri kesikli */
 async function seCizAlti(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';
@@ -7801,6 +7801,12 @@ async function seCizAlti(d,B){const W=B.w,H=B.h,cv=document.createElement('canva
     const ac=v.aciklama||(mk?'':p.name);if(ac){fs=seSigdir(x,ac,'600 §px '+SE_SANS,max,22,()=>0);x.font=`600 ${fs}px ${SE_SANS}`;x.textAlign='center';y+=fs+8;x.fillText(ac,ic,y)}
     const fy=seFiyat(v.fiyatK,v.u);if(fy){x.font=`900 50px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(50*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-34)}x.textAlign='left'}
   const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const q=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=q;pp[i+3]=255}x.putImageData(id,0,0);return cv}
+/* Renkli 6'lı: 10×10 cm sayfa (300 dpi) 2×3 küçük renkli etiket; her biri büyük çizilip yumuşak küçültülür (keskin yazı) */
+async function seCizRenkli6(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const cw=Math.floor(W/2),ch=Math.floor(H/3),ids=(d.slots&&d.slots.length?d.slots:[d.id]).slice(0,6);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+  for(let i=0;i<6;i++){const pid=ids[i];if(!pid||!S.products[pid])continue;const p=S.products[pid],v=pid===d.id?{...d}:{...seVarsayilan(p),magaza:d.magaza};
+    const big=await seCiz({...v,boy:'b',mini:1},await seLogo(v.marka));x.drawImage(big,(i%2)*cw+1,Math.floor(i/2)*ch+1,cw-2,ch-2)}
+  x.strokeStyle='#bbb';x.lineWidth=1;x.setLineDash([8,8]);x.beginPath();x.moveTo(cw,0);x.lineTo(cw,H);[1,2].forEach(r=>{x.moveTo(0,ch*r);x.lineTo(W,ch*r)});x.stroke();x.setLineDash([]);return cv}
 async function seCizTermal(d,logoImg,B){if(B.alti)return seCizAlti(d,B);const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const ink='#000',ic=W/2,m1=24,m2=34,max=W-2*m2-40;x.strokeStyle=ink;x.lineWidth=4;x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=2;x.strokeRect(m2,m2,W-2*m2,H-2*m2);x.fillStyle=ink;x.textBaseline='alphabetic';
   const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'600 §px '+SE_SERIF,max*.86,52,s=>s*.24);x.font=`600 ${fs}px ${SE_SERIF}`;const yMag=118;const wMag=seAralik(x,mag,ic,yMag,fs*.24,'c');
@@ -7818,8 +7824,8 @@ async function seCizTermal(d,logoImg,B){if(B.alti)return seCizAlti(d,B);const W=
   /* termal yazıcı gri basamaz: tamamen siyah/beyaza çevir */
   const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const v=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=v;pp[i+3]=255}x.putImageData(id,0,0);x.textAlign='left';return cv}
 /* Etiket yazıcısına doğrudan yazdır: sayfa boyutu etiket kadar (yazıcı sürücüsünde de 100×100 mm kâğıt seçilmeli) */
-async function seYazdir(cv,B){const url=cv.toDataURL('image/png'),f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
-  const dc=f.contentDocument;dc.open();dc.write(`<!doctype html><html><head><title>Sepet etiketi</title><style>@page{size:${B.mmW}mm ${B.mmH}mm;margin:0}html,body{margin:0;padding:0}img{width:${B.mmW}mm;height:${B.mmH}mm;display:block;image-rendering:pixelated}</style></head><body><img alt=""></body></html>`);dc.close();
+async function seYazdir(cv,B){const url=B.renkli6?cv.toDataURL('image/jpeg',.95):cv.toDataURL('image/png'),f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const dc=f.contentDocument;dc.open();dc.write(`<!doctype html><html><head><title>Sepet etiketi</title><style>@page{size:${B.mmW}mm ${B.mmH}mm;margin:0}html,body{margin:0;padding:0}img{width:${B.mmW}mm;height:${B.mmH}mm;display:block;${B.termal?'image-rendering:pixelated':''}}</style></head><body><img alt=""></body></html>`);dc.close();
   const im=dc.querySelector('img');await new Promise(ok=>{im.onload=ok;im.onerror=ok;im.src=url});f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60e3)}
 A.seYaz=async()=>{if(!SE)return;const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka));await seKaydetMarka();
   if(window.MARIFA_DESKTOP||!/claude\.ai|claudeusercontent/.test(location.host))return seYazdir(cv,B);
@@ -7856,7 +7862,8 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
    <label class="field"><span>Alt satır</span><input id="seAlt" value="${esc(d.alt)}"></label>
    <div class="field"><span>Boyut</span>${SEG('seBoy',Object.entries(SE_BOY).map(([k,v])=>[k,v.ad]),d.boy,1)}</div>
    ${(SE_BOY[d.boy]||SE_BOY.b).alti?seSlotHtml():''}
-   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${(SE_BOY[d.boy]||SE_BOY.b).termal?'<button type="button" class="btn p" data-a="seYaz">🖨 Etiket yazıcısına yazdır</button><button type="button" class="btn" data-a="sePdf">PDF (10×10 cm)</button>':`<button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button>`}<button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${(SE_BOY[d.boy]||SE_BOY.b).renkli6?'<button type="button" class="btn p" data-a="seYaz">🖨 Yazdır (100×100 mm)</button><button type="button" class="btn" data-a="sePdf">PDF (100×100 mm)</button>':(SE_BOY[d.boy]||SE_BOY.b).termal?'<button type="button" class="btn p" data-a="seYaz">🖨 Etiket yazıcısına yazdır</button><button type="button" class="btn" data-a="sePdf">PDF (10×10 cm)</button>':`<button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button>`}<button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
+   ${(SE_BOY[d.boy]||SE_BOY.b).renkli6?'<p class="muted" style="font-size:13px">Mürekkepli yazıcı (Epson vb.): yazdırma penceresinde kâğıt boyutu 100 × 100 mm (yoksa yazıcı ayarlarından “Kullanıcı tanımlı” 100 × 100 mm ekleyin), kâğıt türü fotoğraf/etiket, kalite “Yüksek”, ölçek %100, kenar boşluğu Yok seçin.</p>':''}
    ${(SE_BOY[d.boy]||SE_BOY.b).termal?'<p class="muted" style="font-size:13px">Etiket yazıcısı siyah-beyaz basar. Bilgisayarda yazıcının sürücüsü kurulu olmalı; yazdırma penceresinde kâğıt boyutu 100 × 100 mm, kenar boşluğu “Yok”, ölçek “%100” seçin.</p>':''}
    <input type="file" id="seLogoIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>`);
   setTimeout(()=>{const bag=(sel,k,f)=>{const e=$(sel);if(e)e.addEventListener('input',()=>{SE[k]=f?f(e.value):e.value;seOnizle()})};
@@ -7867,7 +7874,7 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
       try{const img=await seLogoHazirla(f);await put('media','mlogo-'+seSlug(SE.marka),{img,marka:SE.marka.trim(),at:nowISO()});SE.logo=true;toast('Logo kaydedildi');seAc()}catch(x){toast('Logo işlenemedi.',1)}});
     seOnizle()},0)}
 async function seLogoHazirla(f){if(f.size>3e6)throw new Error('büyük');const b=await createImageBitmap(f),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/png')}
-let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:(SE_BOY[SE.boy]||{}).termal?SE.boy:'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
+let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const B0=SE_BOY[SE.boy]||{},cv=await seCiz({...SE,boy:B0.termal||B0.renkli6?SE.boy:'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
 A.seLogoYukle=()=>{if(ADMIN)$('#seLogoIn')?.click()};
 A.seLogoSil=async()=>{if(!ADMIN||!SE)return;const k='mlogo-'+seSlug(SE.marka);if(!S.media||!S.media[k])return;await del('media',k);SE.logo=false;toast('Logo kaldırıldı');seAc()};
 const seSeg=A.seg;A.seg=function(b,...r){if(b&&b.dataset&&b.dataset.k==='seBoy'){SE.boy=UI.seBoy=b.dataset.v;seAc();return}return seSeg.call(this,b,...r)};
@@ -7876,7 +7883,7 @@ const seAd=ext=>'MARIFA_SepetEtiketi_'+(String(S.products[SE.id]?.name||'urun').
 A.sePng=async()=>{if(!SE)return;const cv=await seCiz(SE,await seLogo(SE.marka));const bl=await new Promise(ok=>cv.toBlob(ok,'image/png'));await seKaydetMarka();await saveOk(seAd('png'),await bl.arrayBuffer())};
 A.sePdf=async()=>{if(!SE)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   toast('PDF hazırlanıyor…');const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka)),url=cv.toDataURL(B.termal?'image/png':'image/jpeg',.95),{jsPDF}=window.jspdf;
-  if(B.termal){const pdf=new jsPDF({unit:'mm',format:[B.mmW,B.mmH]});pdf.addImage(url,'PNG',0,0,B.mmW,B.mmH);await seKaydetMarka();return saveOk(seAd('pdf'),pdf.output('arraybuffer'))}
+  if(B.termal||B.renkli6){const pdf=new jsPDF({unit:'mm',format:[B.mmW,B.mmH]});pdf.addImage(B.renkli6?cv.toDataURL('image/jpeg',.95):url,B.renkli6?'JPEG':'PNG',0,0,B.mmW,B.mmH);await seKaydetMarka();return saveOk(seAd('pdf'),pdf.output('arraybuffer'))}
   const pdf=new jsPDF({unit:'mm',format:'a4'});
   const sut=B.a4===6?2:1,sat=B.a4===6?3:2,gx=(210-sut*B.mmW)/(sut+1),gy=(297-sat*B.mmH)/(sat+1);pdf.setDrawColor(180);pdf.setLineWidth(.2);
   for(let r=0;r<sat;r++)for(let c=0;c<sut;c++){const px=gx+c*(B.mmW+gx),py=gy+r*(B.mmH+gy);pdf.addImage(url,'JPEG',px,py,B.mmW,B.mmH);
@@ -7902,8 +7909,9 @@ A.esAc=()=>esAc();
 function esAc(){const a=esAl(),n=a.length,tam=Math.floor(n/6);
   sheet('Etiket sepeti',`<p class="muted" style="margin-top:0">Her 10 × 10 cm etikete 6 küçük fiyat etiketi basılır. ${n<6?`Yazdırmak için ${6-n} ürün daha ekleyin (ürün listesindeki 🧺).`:`${tam} etiket (${tam*6} ürün) yazdırılmaya hazır.`}</p>
    <div class="list">${a.map((id,i)=>{const p=S.products[id];return `<div class="row"><div class="m"><div class="t">${i+1}. ${esc(p.name)}</div><div class="d">${esc(pvar(p))} · ${esc(seFiyat(p.priceK,U(p)))}</div></div><button type="button" class="btn s" data-a="esSil" data-i="${i}" aria-label="${esc(p.name)} çıkar">×</button></div>${(i+1)%6===0&&i<n-1?'<hr style="border:0;border-top:1px dashed var(--line);margin:6px 0">':''}`}).join('')||'<p class="empty">Sepet boş.</p>'}</div>
-   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır (etiket yazıcısı)</button><button type="button" class="btn" data-a="esPdf">PDF 10×10 (${tam} etiket)</button>`:''}${n?`<button type="button" class="btn${n>=6?'':' p'}" data-a="esA4">🖨 A4 yazıcı (Epson vb.) · ${Math.ceil(n/6)} sayfa</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır (etiket yazıcısı)</button><button type="button" class="btn" data-a="esPdf">PDF 10×10 (${tam} etiket)</button>`:''}${n?`<button type="button" class="btn p" data-a="esRenkli">🎨 Renkli 10×10 (Epson) · ${Math.ceil(n/6)} sayfa</button>`:''}${n?`<button type="button" class="btn" data-a="esA4">🖨 A4 yazıcı (Epson vb.) · ${Math.ceil(n/6)} sayfa</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
    ${n>=6?'<p class="muted" style="font-size:13px">Etiket yazıcısı: Argox yazıcısını seçin; kâğıt 100 × 100 mm, ölçek %100, kenar boşluğu Yok.</p>':''}
+   ${n?'<p class="muted" style="font-size:13px">Renkli 10×10: Epson’da kâğıt boyutu 100 × 100 mm (Kullanıcı tanımlı), kalite Yüksek, ölçek %100, kenar boşluğu Yok. Her sayfaya 6 renkli etiket.</p>':''}
    ${n?'<p class="muted" style="font-size:13px">A4 yazıcı: A4 yapışkanlı etiket kâğıdına her sayfaya 6 renkli etiket (10 × 7 cm) basılır. Yazdırırken kâğıt A4, ölçek %100 (“Gerçek boyut”) seçin; kesim çizgilerinden kesin.</p>':''}`)}
 A.esSil=b=>{const a=esAl();a.splice(+b.dataset.i,1);esYaz(a);esAc();esRozet()};
 A.esBosalt=async()=>{if(!(await ask('Etiket sepeti boşaltılsın mı?','Boşalt',1)))return;esYaz([]);esAc();esRozet()};
@@ -7914,6 +7922,12 @@ A.esYazdir=async()=>{const a=esAl();if(a.length<6)return;const ids=a.slice(0,6),
 A.esPdf=async()=>{const a=esAl(),tam=Math.floor(a.length/6);if(!tam)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:[100,100]});for(let i=0;i<tam;i++){if(i)pdf.addPage([100,100]);const cv=await seCiz(esVeri(a.slice(i*6,i*6+6)));pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,100,100)}
   await saveOk('MARIFA_EtiketSepeti_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'))};
+/* Renkli 10×10 cm (Epson): her sayfa 100×100 mm, 6 renkli küçük etiket; 300 dpi */
+A.esRenkli=async()=>{const a=esAl();if(!a.length)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
+  toast('Renkli etiketler hazırlanıyor…');const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:[100,100]});
+  for(let i=0;i*6<a.length;i++){if(i)pdf.addPage([100,100]);const ids=a.slice(i*6,i*6+6),cv=await seCiz({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'r6',logo:true});pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,100,100)}
+  await saveOk('MARIFA_Etiketler_10x10_renkli_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'));
+  setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},1500)};
 /* A4 (mürekkepli/lazer yazıcı): sepetteki ürünler 10×7 cm renkli etiket olarak her A4'e 6 adet; kesim işaretli */
 A.esA4=async()=>{const a=esAl();if(!a.length)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   toast('A4 etiketler hazırlanıyor…');const B=SE_BOY.k,{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'}),gx=(210-2*B.mmW)/3,gy=(297-3*B.mmH)/4;pdf.setDrawColor(180);pdf.setLineWidth(.2);
