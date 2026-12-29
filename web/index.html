@@ -7746,11 +7746,12 @@ const render68=render;render=function(...a){const r=render68.apply(this,a);try{c
    - Marka logosu isteğe bağlı: kullanıcının yüklediği dosya `media/mlogo-<marka>` (PNG, saydamlık korunur). Program logo çizmez.
    - Fiyat kuruştan yazılır; maliyet yazılmaz. Müşteri ekranı ve fiyat izni olmayan terzi kullanamaz. */
 const SE_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPrice);
-const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6}};
+const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1}};
+/* t: termal etiket yazıcısı (ör. Argox OS-2140D, 203 dpi = 8 nokta/mm). Yalnızca siyah-beyaz: doku, gölge ve gri dolgu yok; fiyat hapı çerçeveli. */
 const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+' TL'+(u==='m'?' / metre':'')};
 function seVarsayilan(p){const m=(p.marka||'').trim();let ac=p.etiketAciklama||[p.size,String(p.name||'').replace(new RegExp('^'+m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'')].filter(Boolean).join(' ');
-  return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:'b',logo:true}}
+  return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:UI.seBoy||'b',logo:true}}
 let SE=null;
 /* --- çizim --- */
 const SE_SERIF='"Cormorant Garamond","Cormorant","Cinzel","Trajan Pro","Libre Baskerville","Times New Roman",Georgia,serif',SE_SANS='"Avenir Next","Segoe UI",system-ui,sans-serif';
@@ -7758,7 +7759,7 @@ function seAralik(x,t,px,yy,ara,hiza){/* harf aralıklı yazı (canvas letterSpa
   if('letterSpacing' in x){x.letterSpacing=ara+'px';const w=x.measureText(t).width-ara;x.textAlign='left';x.fillText(t,hiza==='c'?px-w/2:px,yy);x.letterSpacing='0px';return w}
   const ws=[...t].map(c=>x.measureText(c).width),w=ws.reduce((a,b)=>a+b,0)+ara*(ws.length-1);let cx=hiza==='c'?px-w/2:px;x.textAlign='left';[...t].forEach((c,i)=>{x.fillText(c,cx,yy);cx+=ws[i]+ara});return w}
 function seSigdir(x,t,font,max,start,ara){let s=start;for(;s>16;s-=2){x.font=font.replace('§',s);const w=('letterSpacing' in x)?(x.letterSpacing=ara(s)+'px',x.measureText(t).width):x.measureText(t).width+ara(s)*(t.length-1);if('letterSpacing' in x)x.letterSpacing='0px';if(w<=max)break}return s}
-async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b,W=B.w,H=B.h,k=W/1772,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)return seCizTermal(d,logoImg,B);const W=B.w,H=B.h,k=W/1772,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   /* kâğıt */
   const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#F7F2EA');g.addColorStop(1,'#EFE8DC');x.fillStyle=g;x.fillRect(0,0,W,H);
   /* ışık-gölge bantları (pencere ışığı) */
@@ -7787,6 +7788,29 @@ async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b,W=B.w,H=B.h,k=W/
   /* alt bilgi */
   if(d.alt){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
   x.textAlign='left';return cv}
+async function seCizTermal(d,logoImg,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const ink='#000',ic=W/2,m1=24,m2=34,max=W-2*m2-40;x.strokeStyle=ink;x.lineWidth=4;x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=2;x.strokeRect(m2,m2,W-2*m2,H-2*m2);x.fillStyle=ink;x.textBaseline='alphabetic';
+  const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'600 §px '+SE_SERIF,max*.86,52,s=>s*.24);x.font=`600 ${fs}px ${SE_SERIF}`;const yMag=118;const wMag=seAralik(x,mag,ic,yMag,fs*.24,'c');
+  x.fillRect(ic-Math.max(wMag*1.05,W*.5)/2,yMag+26,Math.max(wMag*1.05,W*.5),3);
+  let y=yMag+26+40;
+  if(logoImg&&d.logo){const mh=150,mw=W*.62,o=Math.min(mw/logoImg.width,mh/logoImg.height),lw=logoImg.width*o,lh=logoImg.height*o;
+    const t=document.createElement('canvas');t.width=Math.max(1,Math.round(lw));t.height=Math.max(1,Math.round(lh));const tx=t.getContext('2d');tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(logoImg,0,0,t.width,t.height);
+    const id=tx.getImageData(0,0,t.width,t.height),pp=id.data;for(let i=0;i<pp.length;i+=4){const v=(pp[i]*.299+pp[i+1]*.587+pp[i+2]*.114)<160?0:255;pp[i]=pp[i+1]=pp[i+2]=v;pp[i+3]=255}tx.putImageData(id,0,0);
+    x.drawImage(t,ic-lw/2,y+10,lw,lh);y+=lh+70}
+  else{const mk=String(d.marka||'').toLocaleUpperCase('tr');if(mk){fs=seSigdir(x,mk,'600 §px '+SE_SERIF,max,66,s=>s*.16);x.font=`600 ${fs}px ${SE_SERIF}`;y+=fs+30;seAralik(x,mk,ic,y,fs*.16,'c');y+=60}else y+=40}
+  if(d.aciklama){fs=seSigdir(x,d.aciklama,'500 §px '+SE_SANS,max,40,()=>0);x.font=`500 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,y);y+=24}
+  const fy=seFiyat(d.fiyatK,d.u);if(fy){x.font=`800 76px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-60){x.font=`800 ${Math.floor(76*(max-60)/tw)}px ${SE_SERIF}`;tw=x.measureText(fy).width}
+    const ph=118,pw=Math.min(max,tw+90),py=Math.max(y+26,H-m2-ph-96);x.lineWidth=5;x.beginPath();if(x.roundRect)x.roundRect(ic-pw/2,py,pw,ph,ph/2);else x.rect(ic-pw/2,py,pw,ph);x.stroke();x.fillText(fy,ic,py+ph/2+26)}
+  if(d.alt){fs=seSigdir(x,d.alt,'500 §px '+SE_SANS,max,26,()=>0);x.font=`500 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.alt,ic,H-m2-30)}
+  /* termal yazıcı gri basamaz: tamamen siyah/beyaza çevir */
+  const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const v=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=v;pp[i+3]=255}x.putImageData(id,0,0);x.textAlign='left';return cv}
+/* Etiket yazıcısına doğrudan yazdır: sayfa boyutu etiket kadar (yazıcı sürücüsünde de 100×100 mm kâğıt seçilmeli) */
+async function seYazdir(cv,B){const url=cv.toDataURL('image/png'),f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const dc=f.contentDocument;dc.open();dc.write(`<!doctype html><html><head><title>Sepet etiketi</title><style>@page{size:${B.mmW}mm ${B.mmH}mm;margin:0}html,body{margin:0;padding:0}img{width:${B.mmW}mm;height:${B.mmH}mm;display:block;image-rendering:pixelated}</style></head><body><img alt=""></body></html>`);dc.close();
+  const im=dc.querySelector('img');await new Promise(ok=>{im.onload=ok;im.onerror=ok;im.src=url});f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60e3)}
+A.seYaz=async()=>{if(!SE)return;const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka));await seKaydetMarka();
+  if(window.MARIFA_DESKTOP||!/claude\.ai|claudeusercontent/.test(location.host))return seYazdir(cv,B);
+  return A.sePdf()};
 async function seLogo(marka){const r=S.media&&S.media['mlogo-'+seSlug(marka)];if(!r||!r.img)return null;return await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=r.img})}
 /* --- pencere --- */
 A.sepetEtiket=async b=>{if(!SE_IZIN())return toast('Bu rolde etiket yazdırılamaz.',1);const id=b.dataset.id,p=S.products[id];if(!p)return;
@@ -7805,7 +7829,8 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
    <label class="field"><span>Fiyat (₺)</span><input id="seFy" inputmode="decimal" value="${esc(d.fiyatK?(d.fiyatK/100).toFixed(2).replace('.',','):'')}"><small class="muted">Yalnızca etikete yazılır; ürün fiyatı değişmez.</small></label>
    <label class="field"><span>Alt satır</span><input id="seAlt" value="${esc(d.alt)}"></label>
    <div class="field"><span>Boyut</span>${SEG('seBoy',Object.entries(SE_BOY).map(([k,v])=>[k,v.ad]),d.boy,1)}</div>
-   <div class="acts" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button><button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
+   <div class="acts" style="margin-top:12px;flex-wrap:wrap">${(SE_BOY[d.boy]||SE_BOY.b).termal?'<button type="button" class="btn p" data-a="seYaz">🖨 Etiket yazıcısına yazdır</button><button type="button" class="btn" data-a="sePdf">PDF (10×10 cm)</button>':`<button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button>`}<button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
+   ${(SE_BOY[d.boy]||SE_BOY.b).termal?'<p class="muted" style="font-size:13px">Etiket yazıcısı siyah-beyaz basar. Bilgisayarda yazıcının sürücüsü kurulu olmalı; yazdırma penceresinde kâğıt boyutu 100 × 100 mm, kenar boşluğu “Yok”, ölçek “%100” seçin.</p>':''}
    <input type="file" id="seLogoIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>`);
   setTimeout(()=>{const bag=(sel,k,f)=>{const e=$(sel);if(e)e.addEventListener('input',()=>{SE[k]=f?f(e.value):e.value;seOnizle()})};
     bag('#seMag','magaza');bag('#seAc','aciklama');bag('#seAlt','alt');bag('#seFy','fiyatK',v=>{const m=String(v).trim().replace(/\./g,'').match(/^(\d{1,7})(?:,(\d{1,2}))?$/);return m?parseInt(m[1],10)*100+parseInt((m[2]||'0').padEnd(2,'0'),10):0});
@@ -7815,15 +7840,17 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
       try{const img=await seLogoHazirla(f);await put('media','mlogo-'+seSlug(SE.marka),{img,marka:SE.marka.trim(),at:nowISO()});SE.logo=true;toast('Logo kaydedildi');seAc()}catch(x){toast('Logo işlenemedi.',1)}});
     seOnizle()},0)}
 async function seLogoHazirla(f){if(f.size>3e6)throw new Error('büyük');const b=await createImageBitmap(f),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/png')}
-let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
+let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:SE.boy==='t'?'t':'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
 A.seLogoYukle=()=>{if(ADMIN)$('#seLogoIn')?.click()};
 A.seLogoSil=async()=>{if(!ADMIN||!SE)return;const k='mlogo-'+seSlug(SE.marka);if(!S.media||!S.media[k])return;await del('media',k);SE.logo=false;toast('Logo kaldırıldı');seAc()};
-const seSeg=A.seg;A.seg=function(b,...r){if(b&&b.dataset&&b.dataset.k==='seBoy'){SE.boy=b.dataset.v;seAc();return}return seSeg.call(this,b,...r)};
+const seSeg=A.seg;A.seg=function(b,...r){if(b&&b.dataset&&b.dataset.k==='seBoy'){SE.boy=UI.seBoy=b.dataset.v;seAc();return}return seSeg.call(this,b,...r)};
 async function seKaydetMarka(){const p=S.products[SE.id];if(!p)return;const m=SE.marka.trim();if((p.marka||'')!==m){const x={...clone(p),marka:m};delete x.id;try{await put('products',SE.id,x)}catch(e){}}}
 const seAd=ext=>'MARIFA_SepetEtiketi_'+(String(S.products[SE.id]?.name||'urun').replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]+/g,'_').slice(0,40))+'.'+ext;
 A.sePng=async()=>{if(!SE)return;const cv=await seCiz(SE,await seLogo(SE.marka));const bl=await new Promise(ok=>cv.toBlob(ok,'image/png'));await seKaydetMarka();await saveOk(seAd('png'),await bl.arrayBuffer())};
 A.sePdf=async()=>{if(!SE)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
-  toast('PDF hazırlanıyor…');const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka)),url=cv.toDataURL('image/jpeg',.95),{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'});
+  toast('PDF hazırlanıyor…');const B=SE_BOY[SE.boy]||SE_BOY.b,cv=await seCiz(SE,await seLogo(SE.marka)),url=cv.toDataURL(B.termal?'image/png':'image/jpeg',.95),{jsPDF}=window.jspdf;
+  if(B.termal){const pdf=new jsPDF({unit:'mm',format:[B.mmW,B.mmH]});pdf.addImage(url,'PNG',0,0,B.mmW,B.mmH);await seKaydetMarka();return saveOk(seAd('pdf'),pdf.output('arraybuffer'))}
+  const pdf=new jsPDF({unit:'mm',format:'a4'});
   const sut=B.a4===6?2:1,sat=B.a4===6?3:2,gx=(210-sut*B.mmW)/(sut+1),gy=(297-sat*B.mmH)/(sat+1);pdf.setDrawColor(180);pdf.setLineWidth(.2);
   for(let r=0;r<sat;r++)for(let c=0;c<sut;c++){const px=gx+c*(B.mmW+gx),py=gy+r*(B.mmH+gy);pdf.addImage(url,'JPEG',px,py,B.mmW,B.mmH);
     [[px,py],[px+B.mmW,py],[px,py+B.mmH],[px+B.mmW,py+B.mmH]].forEach(([a,b2])=>{const sx=a===px?-1:1,sy=b2===py?-1:1;pdf.line(a+sx*1.5,b2,a+sx*5,b2);pdf.line(a,b2+sy*1.5,a,b2+sy*5)})}
