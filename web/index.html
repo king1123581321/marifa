@@ -7746,7 +7746,7 @@ const render68=render;render=function(...a){const r=render68.apply(this,a);try{c
    - Marka logosu isteğe bağlı: kullanıcının yüklediği dosya `media/mlogo-<marka>` (PNG, saydamlık korunur). Program logo çizmez.
    - Fiyat kuruştan yazılır; maliyet yazılmaz. Müşteri ekranı ve fiyat izni olmayan terzi kullanamaz. */
 const SE_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPrice);
-const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1}};
+const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1},t6:{ad:'10 × 10 cm · 6’lı küçük etiket',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1,alti:1}};
 /* t: termal etiket yazıcısı (ör. Argox OS-2140D, 203 dpi = 8 nokta/mm). Yalnızca siyah-beyaz: doku, gölge ve gri dolgu yok; fiyat hapı çerçeveli. */
 const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+' TL'+(u==='m'?' / metre':'')};
@@ -7788,7 +7788,20 @@ async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)retu
   /* alt bilgi */
   if(d.alt){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
   x.textAlign='left';return cv}
-async function seCizTermal(d,logoImg,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+/* 6'lı: 10×10 cm etiket 2 sütun × 3 satır küçük fiyat etiketine bölünür (her biri ~50 × 33 mm); kesim çizgileri kesikli */
+async function seCizAlti(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';
+  const cw=W/2,ch=H/3,ids=(d.slots&&d.slots.length?d.slots:[d.id]).slice(0,6);
+  x.setLineDash([10,8]);x.lineWidth=2;x.beginPath();x.moveTo(cw,6);x.lineTo(cw,H-6);[1,2].forEach(r=>{x.moveTo(6,ch*r);x.lineTo(W-6,ch*r)});x.stroke();x.setLineDash([]);
+  for(let i=0;i<6;i++){const pid=ids[i];if(!pid)continue;const p=S.products[pid];if(!p)continue;const v=pid===d.id?d:{...seVarsayilan(p),magaza:d.magaza};
+    const ox=(i%2)*cw,oy=Math.floor(i/2)*ch,ic=ox+cw/2,max=cw-36;x.textAlign='left';x.textBaseline='alphabetic';
+    x.lineWidth=2;x.strokeRect(ox+12,oy+12,cw-24,ch-24);
+    const mag=String(v.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'700 §px '+SE_SERIF,max*.8,22,s=>s*.2);x.font=`700 ${fs}px ${SE_SERIF}`;seAralik(x,mag,ic,oy+44,fs*.2,'c');x.fillRect(ic-max*.32,oy+52,max*.64,2);
+    let y=oy+52;const mk=String(v.marka||'').toLocaleUpperCase('tr');
+    if(mk){fs=seSigdir(x,mk,'700 §px '+SE_SERIF,max,28,s=>s*.08);x.font=`700 ${fs}px ${SE_SERIF}`;y+=fs+12;seAralik(x,mk,ic,y,fs*.08,'c')}
+    const ac=v.aciklama||(mk?'':p.name);if(ac){fs=seSigdir(x,ac,'600 §px '+SE_SANS,max,22,()=>0);x.font=`600 ${fs}px ${SE_SANS}`;x.textAlign='center';y+=fs+8;x.fillText(ac,ic,y)}
+    const fy=seFiyat(v.fiyatK,v.u);if(fy){x.font=`900 50px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(50*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-34)}x.textAlign='left'}
+  const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const q=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=q;pp[i+3]=255}x.putImageData(id,0,0);return cv}
+async function seCizTermal(d,logoImg,B){if(B.alti)return seCizAlti(d,B);const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const ink='#000',ic=W/2,m1=24,m2=34,max=W-2*m2-40;x.strokeStyle=ink;x.lineWidth=4;x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=2;x.strokeRect(m2,m2,W-2*m2,H-2*m2);x.fillStyle=ink;x.textBaseline='alphabetic';
   const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'600 §px '+SE_SERIF,max*.86,52,s=>s*.24);x.font=`600 ${fs}px ${SE_SERIF}`;const yMag=118;const wMag=seAralik(x,mag,ic,yMag,fs*.24,'c');
   x.fillRect(ic-Math.max(wMag*1.05,W*.5)/2,yMag+26,Math.max(wMag*1.05,W*.5),3);
@@ -7815,6 +7828,19 @@ async function seLogo(marka){const r=S.media&&S.media['mlogo-'+seSlug(marka)];if
 /* --- pencere --- */
 A.sepetEtiket=async b=>{if(!SE_IZIN())return toast('Bu rolde etiket yazdırılamaz.',1);const id=b.dataset.id,p=S.products[id];if(!p)return;
   SE={id,...seVarsayilan(p)};seAc()};
+function seSlotHtml(){const sl=SE.slots||(SE.slots=Array(6).fill(SE.id));const q=String(UI.seQ||'').toLocaleLowerCase('tr');
+  const aday=q.length>1?vals('products').filter(p=>String(p.name+' '+(p.color||'')+' '+(p.bc||'')).toLocaleLowerCase('tr').includes(q)).slice(0,6):[];
+  return `<div class="field"><span>Etiketteki 6 ürün</span><div class="list">${sl.map((id,i)=>{const p=S.products[id];return `<div class="row"><div class="m"><div class="t">${i+1}. ${esc(p?p.name:'(boş)')}</div><div class="d">${p?esc(seFiyat(p.priceK,U(p))):''}</div></div>${sl.length>1?`<button type="button" class="btn s" data-a="seSlotSil" data-i="${i}" aria-label="${i+1}. etiketi boşalt">×</button>`:''}</div>`}).join('')}</div>
+   <div class="bar" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn s" data-a="seSlotHepsi">Hepsi bu ürün</button><button type="button" class="btn s" data-a="seSlotBos">Yalnızca 1. dolu</button></div>
+   <label class="field" style="margin-top:8px"><span>Başka ürün ekle (boş ya da son kutuya)</span><input id="seAra" type="search" value="${esc(UI.seQ||'')}" placeholder="Ürün adı ya da barkod"></label>
+   <div class="list" id="seAday">${aday.map(p=>`<button type="button" class="row" data-a="seSlotEkle" data-id="${esc(p.id)}"><div class="m"><div class="t">${esc(p.name)}</div><div class="d">${esc(seFiyat(p.priceK,U(p)))}</div></div><span class="btn s">+</span></button>`).join('')}</div>
+   <small class="muted">Marka ve açıklama her ürünün kendi kaydından gelir; yukarıdaki alanlar yalnızca bu ürünün kutularını değiştirir.</small></div>`}
+A.seSlotSil=b=>{SE.slots[+b.dataset.i]='';seAc()};
+A.seSlotHepsi=()=>{SE.slots=Array(6).fill(SE.id);seAc()};
+A.seSlotBos=()=>{SE.slots=[SE.id,'','','','',''];seAc()};
+A.seSlotEkle=b=>{const sl=SE.slots;let i=sl.indexOf('');if(i<0)i=sl.lastIndexOf(SE.id)>0?sl.lastIndexOf(SE.id):5;sl[i]=b.dataset.id;UI.seQ='';seAc()};
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='seAra'){UI.seQ=e.target.value;const l=$('#seAday');if(!l)return;const q=UI.seQ.toLocaleLowerCase('tr');
+  l.innerHTML=q.length>1?vals('products').filter(p=>String(p.name+' '+(p.color||'')+' '+(p.bc||'')).toLocaleLowerCase('tr').includes(q)).slice(0,6).map(p=>`<button type="button" class="row" data-a="seSlotEkle" data-id="${esc(p.id)}"><div class="m"><div class="t">${esc(p.name)}</div><div class="d">${esc(seFiyat(p.priceK,U(p)))}</div></div><span class="btn s">+</span></button>`).join(''):''}});
 function seLogoHtml(){const d=SE,logoVar=!!(S.media&&S.media['mlogo-'+seSlug(d.marka)]);return `<div class="field"><span>Marka logosu (isteğe bağlı)</span><div class="bar" style="flex-wrap:wrap;gap:8px">
      ${ADMIN?`<button type="button" class="btn" data-a="seLogoYukle">${logoVar?'Logoyu değiştir':'Logo yükle (PNG)'}</button>`:(logoVar?'':'<span class="muted">Logo yalnızca yönetici yükleyebilir.</span>')}
      ${logoVar?`<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="seLogoKul" ${d.logo?'checked':''}> Logoyu kullan</label>${ADMIN?'<button type="button" class="btn d" data-a="seLogoSil">Logoyu kaldır</button>':''}`:''}</div>
@@ -7829,6 +7855,7 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
    <label class="field"><span>Fiyat (₺)</span><input id="seFy" inputmode="decimal" value="${esc(d.fiyatK?(d.fiyatK/100).toFixed(2).replace('.',','):'')}"><small class="muted">Yalnızca etikete yazılır; ürün fiyatı değişmez.</small></label>
    <label class="field"><span>Alt satır</span><input id="seAlt" value="${esc(d.alt)}"></label>
    <div class="field"><span>Boyut</span>${SEG('seBoy',Object.entries(SE_BOY).map(([k,v])=>[k,v.ad]),d.boy,1)}</div>
+   ${(SE_BOY[d.boy]||SE_BOY.b).alti?seSlotHtml():''}
    <div class="acts" style="margin-top:12px;flex-wrap:wrap">${(SE_BOY[d.boy]||SE_BOY.b).termal?'<button type="button" class="btn p" data-a="seYaz">🖨 Etiket yazıcısına yazdır</button><button type="button" class="btn" data-a="sePdf">PDF (10×10 cm)</button>':`<button type="button" class="btn p" data-a="sePdf">A4 PDF (${(SE_BOY[d.boy]||SE_BOY.b).a4} adet)</button>`}<button type="button" class="btn" data-a="sePng">PNG indir</button>${ADMIN?'<button type="button" class="btn" data-a="seVars">Mağaza adı / alt satırı varsayılan yap</button>':''}</div>
    ${(SE_BOY[d.boy]||SE_BOY.b).termal?'<p class="muted" style="font-size:13px">Etiket yazıcısı siyah-beyaz basar. Bilgisayarda yazıcının sürücüsü kurulu olmalı; yazdırma penceresinde kâğıt boyutu 100 × 100 mm, kenar boşluğu “Yok”, ölçek “%100” seçin.</p>':''}
    <input type="file" id="seLogoIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>`);
@@ -7840,7 +7867,7 @@ function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
       try{const img=await seLogoHazirla(f);await put('media','mlogo-'+seSlug(SE.marka),{img,marka:SE.marka.trim(),at:nowISO()});SE.logo=true;toast('Logo kaydedildi');seAc()}catch(x){toast('Logo işlenemedi.',1)}});
     seOnizle()},0)}
 async function seLogoHazirla(f){if(f.size>3e6)throw new Error('büyük');const b=await createImageBitmap(f),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/png')}
-let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:SE.boy==='t'?'t':'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
+let seZam=0;function seOnizle(){clearTimeout(seZam);seZam=setTimeout(async()=>{const on=$('#seOn');if(!on||!SE)return;const cv=await seCiz({...SE,boy:(SE_BOY[SE.boy]||{}).termal?SE.boy:'k'},await seLogo(SE.marka));on.width=cv.width;on.height=cv.height;on.getContext('2d').drawImage(cv,0,0)},120)}
 A.seLogoYukle=()=>{if(ADMIN)$('#seLogoIn')?.click()};
 A.seLogoSil=async()=>{if(!ADMIN||!SE)return;const k='mlogo-'+seSlug(SE.marka);if(!S.media||!S.media[k])return;await del('media',k);SE.logo=false;toast('Logo kaldırıldı');seAc()};
 const seSeg=A.seg;A.seg=function(b,...r){if(b&&b.dataset&&b.dataset.k==='seBoy'){SE.boy=UI.seBoy=b.dataset.v;seAc();return}return seSeg.call(this,b,...r)};
