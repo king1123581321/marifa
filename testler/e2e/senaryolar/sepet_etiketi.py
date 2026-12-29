@@ -59,7 +59,7 @@ async def senaryo(b):
     bekle(await pg.locator('#seLogoKul').is_checked(), 'logo kullanılıyor')
     await E("__x.closeSheet()"); await E(f"__x.prodSheet('{pid}')"); await pg.wait_for_timeout(400)
     bekle(await pg.locator('#shB [data-a=sepetEtiket]').count() == 1, 'ürün kartında Sepet etiketi düğmesi')
-    bekle(await E("__x.seFiyat(33000,'a')") == '330 TL' and await E("__x.seFiyat(32990,'m')") == '329,90 TL / metre', 'fiyat yazımı kuruştan doğru')
+    bekle(await E("__x.seFiyat(33000,'a')") == '330 ₺' and await E("__x.seFiyat(32990,'m')") == '329,90 ₺ / metre', 'fiyat ₺ işaretiyle, kuruştan doğru')
     await E(f"__x.A.sepetEtiket({{dataset:{{id:'{pid}'}}}})"); await pg.wait_for_selector('#seOn', timeout=5000)
     await pg.click('[data-k=seBoy][data-v=t]'); await pg.wait_for_timeout(800)
     bekle(await pg.locator('[data-a=seYaz]').count() == 1, '10×10 etiket yazıcısı seçeneği ve Yazdır düğmesi')
@@ -77,5 +77,17 @@ async def senaryo(b):
     bekle(al['w'] == 800 and al['h'] == 800 and al['g'] == 0 and al['s'] > 5000, f'6’lı önizleme 10×10, siyah-beyaz: {al}')
     async with pg.expect_download(timeout=60000) as dl: await pg.click('[data-a=sePng]')
     d = await dl.value; b6 = open(await d.path(), 'rb').read(); bekle(b6[:4] == b'\x89PNG', '6’lı PNG indi')
+    # barkodlu etiket: EAN-13 ve Code 128 okunabilir olmalı
+    await pg.evaluate("()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/zxing-wasm-reader.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})")
+    await E("ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('vendor/'+p,location.href).href:pre+p},fireImmediately:true})")
+    oku = '''async(o)=>{const cv=await o;const x=cv.getContext('2d');const r=await ZXingWASM.readBarcodes(x.getImageData(0,0,cv.width,cv.height),{tryHarder:true,formats:['EAN-13','Code128']});return r.map(b=>b.text+'|'+b.format)}'''
+    for boy in ['b', 'k', 'r6', 't', 't6']:
+        r = await E(f"(async()=>{{const p=__x.S.products['{pid}'];const d={{...__x.seVarsayilan(p),id:'{pid}',boy:'{boy}',barkod:true,logo:false,slots:['{pid}']}};return ({oku})(__x.seCiz(d))}})()")
+        bc = await E(f"__x.S.products['{pid}'].bc")
+        bekle(any(x.startswith(bc + '|') for x in r), f'{boy}: barkod okunuyor {r}')
+    r = await E(f"(async()=>{{const p={{...__x.S.products['{pid}'],bc:'156050486'}};const d={{...__x.seVarsayilan(p),id:'{pid}',bc:'156050486',boy:'b',barkod:true,logo:false}};return ({oku})(__x.seCiz(d))}})()")
+    bekle(any(x.startswith('156050486|') for x in r), f'Code 128 (toptancı kodu) okunuyor {r}')
+    cv = await E(f"(async()=>{{const d={{...__x.seVarsayilan(__x.S.products['{pid}']),id:'{pid}',boy:'r6',barkod:true,logo:false,slots:Array(6).fill('{pid}')}};const c=await __x.seCiz(d);return c.toDataURL('image/png')}})()")
+    import base64 as _b; open('/tmp/se_bk.png','wb').write(_b.b64decode(cv.split(',')[1]))
     bekle(not errs, 'sayfa hatası yok: ' + '; '.join(errs[:3]))
 calistir(senaryo)
