@@ -59,7 +59,7 @@ async def senaryo(b):
     bekle(await pg.locator('#seLogoKul').is_checked(), 'logo kullanılıyor')
     await E("__x.closeSheet()"); await E(f"__x.prodSheet('{pid}')"); await pg.wait_for_timeout(400)
     bekle(await pg.locator('#shB [data-a=sepetEtiket]').count() == 1, 'ürün kartında Sepet etiketi düğmesi')
-    bekle(await E("__x.seFiyat(33000,'a')") == '330 ₺' and await E("__x.seFiyat(32990,'m')") == '329,90 ₺ / metre', 'fiyat ₺ işaretiyle, kuruştan doğru')
+    bekle(await E("__x.seFiyat(33000,'a')") == '₺330' and await E("__x.seFiyat(32990,'m')") == '₺329,90 / metre', 'fiyat ₺ işaretiyle, kuruştan doğru')
     await E(f"__x.A.sepetEtiket({{dataset:{{id:'{pid}'}}}})"); await pg.wait_for_selector('#seOn', timeout=5000)
     await pg.click('[data-k=seBoy][data-v=t]'); await pg.wait_for_timeout(800)
     bekle(await pg.locator('[data-a=seYaz]').count() == 1, '10×10 etiket yazıcısı seçeneği ve Yazdır düğmesi')

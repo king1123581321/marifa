@@ -10,7 +10,7 @@ const SE_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPr
 const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 × 7 cm',w:1181,h:827,mmW:100,mmH:70,a4:6},t:{ad:'10 × 10 cm etiket yazıcısı',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1},t6:{ad:'10 × 10 cm · 6’lı küçük etiket',w:800,h:800,mmW:100,mmH:100,a4:0,termal:1,alti:1},r6:{ad:'10 × 10 cm · 6’lı renkli (Epson)',w:2362,h:2362,mmW:100,mmH:100,a4:0,renkli6:1,alti:1}};
 /* t: termal etiket yazıcısı (ör. Argox OS-2140D, 203 dpi = 8 nokta/mm). Yalnızca siyah-beyaz: doku, gölge ve gri dolgu yok; fiyat hapı çerçeveli. */
 const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
-const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+' ₺'+(u==='m'?' / metre':'')};
+const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return '₺'+tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+(u==='m'?' / metre':'')};
 function seVarsayilan(p){const m=(p.marka||'').trim();let ac=p.etiketAciklama||[p.size,String(p.name||'').replace(new RegExp('^'+m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'')].filter(Boolean).join(' ');
   return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:UI.seBoy||'b',logo:true,bc:p.bc||'',barkod:seBarkodTercih()}}
 let SE=null;
