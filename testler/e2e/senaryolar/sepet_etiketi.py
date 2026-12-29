@@ -68,6 +68,6 @@ async def senaryo(b):
     al = await E("(()=>{const c=document.querySelector('#seOn');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let g=0,s=0;for(let i=0;i<d.length;i+=4){if(d[i]>0&&d[i]<255)g++;if(d[i]===0)s++}return {w:c.width,h:c.height,g,s}})()")
     bekle(al['w'] == 800 and al['h'] == 800 and al['g'] == 0 and al['s'] > 5000, f'6’lı önizleme 10×10, siyah-beyaz: {al}')
     async with pg.expect_download(timeout=60000) as dl: await pg.click('[data-a=sePng]')
-    d = await dl.value; bekle(open(await d.path(), 'rb').read()[:4] == b'\x89PNG', '6’lı PNG indi')
+    d = await dl.value; b6 = open(await d.path(), 'rb').read(); bekle(b6[:4] == b'\x89PNG', '6’lı PNG indi')
     bekle(not errs, 'sayfa hatası yok: ' + '; '.join(errs[:3]))
 calistir(senaryo)

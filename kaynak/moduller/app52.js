@@ -34,18 +34,18 @@ async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)retu
   const C='#B9A88F';x.strokeStyle=C;x.lineWidth=3*k;const m1=Math.round(52*k),m2=Math.round(66*k);x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=1.6*k;x.strokeRect(m2,m2,W-2*m2,H-2*m2);
   const ink='#2B211B',ic=W/2,max=W-2*m2-120*k;x.fillStyle=ink;x.textBaseline='alphabetic';
   /* mağaza adı */
-  const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'500 §px '+SE_SERIF,max*.8,Math.round(84*k),s=>s*.28);x.font=`500 ${fs}px ${SE_SERIF}`;
-  const yMag=Math.round(H*.205+fs*.35);const wMag=seAralik(x,mag,ic,yMag,fs*.28,'c');
+  const mag=String(d.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'500 §px '+SE_SERIF,max*.8,Math.round((d.mini?118:84)*k),s=>s*.28);x.font=`500 ${fs}px ${SE_SERIF}`;
+  const yMag=Math.round(H*(d.mini?.17:.205)+fs*.35);const wMag=seAralik(x,mag,ic,yMag,fs*.28,'c');
   const lw=Math.max(wMag*1.05,W*.48),yL=yMag+Math.round(42*k);x.fillStyle='#A8977D';x.fillRect(ic-lw/2,yL,lw,Math.max(2,2*k));x.fillStyle=ink;
   /* marka: logo ya da yazı */
-  let yAlt;const yMarkaOrta=H*.455;
+  let yAlt;const yMarkaOrta=H*(d.mini?.40:.455);
   if(logoImg&&d.logo){const mh=H*.2,mw=W*.55,o=Math.min(mw/logoImg.width,mh/logoImg.height);const lw2=logoImg.width*o,lh=logoImg.height*o;x.drawImage(logoImg,ic-lw2/2,yMarkaOrta-lh/2-10*k,lw2,lh);yAlt=yMarkaOrta+lh/2+Math.round(58*k)}
-  else{const mk=String(d.marka||'').toLocaleUpperCase('tr');if(mk){fs=seSigdir(x,mk,'500 §px '+SE_SERIF,max,Math.round(96*k),s=>s*.2);x.font=`500 ${fs}px ${SE_SERIF}`;seAralik(x,mk,ic,Math.round(yMarkaOrta+fs*.35),fs*.2,'c');yAlt=Math.round(yMarkaOrta+fs*.35+84*k)}else yAlt=Math.round(yMarkaOrta+20*k)}
+  else{const mk=String(d.marka||'').toLocaleUpperCase('tr');if(mk){fs=seSigdir(x,mk,(d.mini?'600':'500')+' §px '+SE_SERIF,max,Math.round((d.mini?130:96)*k),s=>s*.2);x.font=`500 ${fs}px ${SE_SERIF}`;seAralik(x,mk,ic,Math.round(yMarkaOrta+fs*.35),fs*.2,'c');yAlt=Math.round(yMarkaOrta+fs*.35+84*k)}else yAlt=Math.round(yMarkaOrta+20*k)}
   /* açıklama */
-  if(d.aciklama){fs=seSigdir(x,d.aciklama,(d.mini?'600':'400')+' §px '+SE_SANS,max,Math.round((d.mini?70:50)*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,yAlt);yAlt+=Math.round(30*k)}
+  if(d.aciklama){fs=seSigdir(x,d.aciklama,(d.mini?'600':'400')+' §px '+SE_SANS,max,Math.round((d.mini?100:50)*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.textAlign='center';x.fillText(d.aciklama,ic,yAlt);yAlt+=Math.round(30*k)}
   /* fiyat hapı */
-  const fy=seFiyat(d.fiyatK,d.u);if(fy){const yP=Math.max(yAlt+Math.round(40*k),H*.66);const fF=d.mini?150:98;x.font=`700 ${Math.round(fF*k)}px ${SE_SERIF}`;x.textAlign='center';const tw=x.measureText(fy).width,ph=Math.round((d.mini?210:150)*k),pw=Math.min(W-2*m2-40*k,tw+Math.round(150*k)),px=ic-pw/2,py=yP;
-    x.fillStyle='#D9CCB7';x.beginPath();if(x.roundRect)x.roundRect(px,py,pw,ph,ph/2);else x.rect(px,py,pw,ph);x.fill();x.fillStyle=ink;x.fillText(fy,ic,py+ph/2+Math.round((d.mini?52:34)*k))}
+  const fy=seFiyat(d.fiyatK,d.u);if(fy){const yP=d.mini?Math.max(yAlt+Math.round(36*k),H*.62):Math.max(yAlt+Math.round(40*k),H*.66);const fF=d.mini?205:98;x.font=`700 ${Math.round(fF*k)}px ${SE_SERIF}`;x.textAlign='center';const tw=x.measureText(fy).width,ph=Math.round((d.mini?270:150)*k),pw=Math.min(W-2*m2-40*k,tw+Math.round(150*k)),px=ic-pw/2,py=yP;
+    x.fillStyle='#D9CCB7';x.beginPath();if(x.roundRect)x.roundRect(px,py,pw,ph,ph/2);else x.rect(px,py,pw,ph);x.fill();x.fillStyle=ink;x.fillText(fy,ic,py+ph/2+Math.round((d.mini?72:34)*k))}
   /* alt bilgi */
   if(d.alt&&!d.mini){fs=seSigdir(x,d.alt,'400 §px '+SE_SANS,max,Math.round(36*k),()=>0);x.font=`400 ${fs}px ${SE_SANS}`;x.fillStyle=ink;x.textAlign='center';x.fillText(d.alt,ic,H-m2-Math.round(62*k))}
   x.textAlign='left';return cv}
@@ -58,9 +58,9 @@ async function seCizAlti(d,B){const W=B.w,H=B.h,cv=document.createElement('canva
     x.lineWidth=2;x.strokeRect(ox+12,oy+12,cw-24,ch-24);
     const mag=String(v.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'700 §px '+SE_SERIF,max*.8,22,s=>s*.2);x.font=`700 ${fs}px ${SE_SERIF}`;seAralik(x,mag,ic,oy+44,fs*.2,'c');x.fillRect(ic-max*.32,oy+52,max*.64,2);
     let y=oy+52;const mk=String(v.marka||'').toLocaleUpperCase('tr');
-    if(mk){fs=seSigdir(x,mk,'700 §px '+SE_SERIF,max,28,s=>s*.08);x.font=`700 ${fs}px ${SE_SERIF}`;y+=fs+12;seAralik(x,mk,ic,y,fs*.08,'c')}
-    const ac=v.aciklama||(mk?'':p.name);if(ac){fs=seSigdir(x,ac,'600 §px '+SE_SANS,max,22,()=>0);x.font=`600 ${fs}px ${SE_SANS}`;x.textAlign='center';y+=fs+8;x.fillText(ac,ic,y)}
-    const fy=seFiyat(v.fiyatK,v.u);if(fy){x.font=`900 50px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(50*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-34)}x.textAlign='left'}
+    if(mk){fs=seSigdir(x,mk,'700 §px '+SE_SERIF,max,34,s=>s*.08);x.font=`700 ${fs}px ${SE_SERIF}`;y+=fs+12;seAralik(x,mk,ic,y,fs*.08,'c')}
+    const ac=v.aciklama||(mk?'':p.name);if(ac){fs=seSigdir(x,ac,'700 §px '+SE_SANS,max,27,()=>0);x.font=`600 ${fs}px ${SE_SANS}`;x.textAlign='center';y+=fs+8;x.fillText(ac,ic,y)}
+    const fy=seFiyat(v.fiyatK,v.u);if(fy){x.font=`900 62px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(62*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-30)}x.textAlign='left'}
   const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const q=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=q;pp[i+3]=255}x.putImageData(id,0,0);return cv}
 /* Renkli 6'lı: 10×10 cm sayfa (300 dpi) 2×3 küçük renkli etiket; her biri büyük çizilip yumuşak küçültülür (keskin yazı) */
 async function seCizRenkli6(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
