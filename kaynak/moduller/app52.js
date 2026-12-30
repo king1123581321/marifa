@@ -12,9 +12,13 @@ const SE_BOY={b:{ad:'15 × 10 cm',w:1772,h:1181,mmW:150,mmH:100,a4:2},k:{ad:'10 
 const seSlug=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 const seFiyat=(k,u)=>{if(!Number.isInteger(k)||k<=0)return '';const tl=Math.floor(k/100),kr=k%100;return '₺'+tl.toLocaleString('tr-TR')+(kr?','+String(kr).padStart(2,'0'):'')+(u==='m'?' / metre':'')};
 function seVarsayilan(p){const m=(p.marka||'').trim();let ac=p.etiketAciklama||[p.size,String(p.name||'').replace(new RegExp('^'+m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'')].filter(Boolean).join(' ');
-  return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:UI.seBoy||'b',logo:true,bc:p.bc||'',barkod:seBarkodTercih()}}
+  return {magaza:SET().sepetMagaza||SET().name||'MARİFA',marka:m,aciklama:ac.trim(),fiyatK:p.priceK||0,u:U(p),alt:SET().sepetAlt||('Sipariş & Bilgi: WhatsApp'+(SET().ig?' / Instagram @'+String(SET().ig).replace(/^@/,''):'')),boy:UI.seBoy||'b',logo:seLogoTercih(),bc:p.bc||'',barkod:seBarkodTercih()}}
 let SE=null;
 const seBarkodTercih=()=>{try{return localStorage.getItem('marifa.etiketBarkod')==='1'}catch(e){return !!UI.seBarkod}};
+const seLogoTercih=()=>{try{return localStorage.getItem('marifa.etiketLogo')!=='0'}catch(e){return UI.seLogoT!==false}};
+const seLogoTercihYaz=v=>{UI.seLogoT=v;try{localStorage.setItem('marifa.etiketLogo',v?'1':'0')}catch(e){}};
+/* logoyu termal için siyah-beyaz küçük tuvale çevir */
+function seLogoSB(img,mw,mh){const o=Math.min(mw/img.width,mh/img.height),w=Math.max(1,Math.round(img.width*o)),h=Math.max(1,Math.round(img.height*o)),t=document.createElement('canvas');t.width=w;t.height=h;const tx=t.getContext('2d');tx.fillStyle='#fff';tx.fillRect(0,0,w,h);tx.drawImage(img,0,0,w,h);const id=tx.getImageData(0,0,w,h),pp=id.data;for(let i=0;i<pp.length;i+=4){const v=(pp[i]*.299+pp[i+1]*.587+pp[i+2]*.114)<160?0:255;pp[i]=pp[i+1]=pp[i+2]=v;pp[i+3]=255}tx.putImageData(id,0,0);return t}
 const seBarkodYaz=v=>{UI.seBarkod=v;try{localStorage.setItem('marifa.etiketBarkod',v?'1':'0')}catch(e){}};
 /* --- çizim --- */
 const SE_SERIF='"Cormorant Garamond","Cormorant","Cinzel","Trajan Pro","Libre Baskerville","Times New Roman",Georgia,serif',SE_SANS='"Avenir Next","Segoe UI",system-ui,sans-serif';
@@ -70,20 +74,20 @@ async function seCiz(d,logoImg){const B=SE_BOY[d.boy]||SE_BOY.b;if(B.termal)retu
 async function seCizAlti(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';
   const cw=W/2,ch=H/3,ids=(d.slots&&d.slots.length?d.slots:[d.id]).slice(0,6);
   x.setLineDash([10,8]);x.lineWidth=2;x.beginPath();x.moveTo(cw,6);x.lineTo(cw,H-6);[1,2].forEach(r=>{x.moveTo(6,ch*r);x.lineTo(W-6,ch*r)});x.stroke();x.setLineDash([]);
-  for(let i=0;i<6;i++){const pid=ids[i];if(!pid)continue;const p=S.products[pid];if(!p)continue;const v=pid===d.id?d:{...seVarsayilan(p),magaza:d.magaza};
+  for(let i=0;i<6;i++){const pid=ids[i];if(!pid)continue;const p=S.products[pid];if(!p)continue;const v=pid===d.id?d:{...seVarsayilan(p),magaza:d.magaza,logo:d.logo};const lg=v.logo!==false&&v.marka?await seLogo(v.marka):null;
     const ox=(i%2)*cw,oy=Math.floor(i/2)*ch,ic=ox+cw/2,max=cw-36;x.textAlign='left';x.textBaseline='alphabetic';
     x.lineWidth=2;x.strokeRect(ox+12,oy+12,cw-24,ch-24);
     const mag=String(v.magaza||'').toLocaleUpperCase('tr');let fs=seSigdir(x,mag,'700 §px '+SE_SERIF,max*.8,22,s=>s*.2);x.font=`700 ${fs}px ${SE_SERIF}`;seAralik(x,mag,ic,oy+44,fs*.2,'c');x.fillRect(ic-max*.32,oy+52,max*.64,2);
     let y=oy+52;const mk=String(v.marka||'').toLocaleUpperCase('tr');
-    if(mk){fs=seSigdir(x,mk,'700 §px '+SE_SERIF,max,34,s=>s*.08);x.font=`700 ${fs}px ${SE_SERIF}`;y+=fs+12;seAralik(x,mk,ic,y,fs*.08,'c')}
-    const ac=v.aciklama||(mk?'':p.name);if(ac){const r=seIkiSatir(x,ac,'700',SE_SANS,max,32);y+=r.fs+8;y=seYazSatir(x,r,'700',SE_SANS,ic,y)}
-    const bc6=d.barkod&&seBarkodBits(p.bc)?p.bc:'';const fy=seFiyat(v.fiyatK,v.u);if(fy){const fp=bc6?46:62;x.font=`900 ${fp}px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(fp*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-(bc6?78:30))}if(bc6)seBarkod(x,bc6,ic,oy+ch-68,max*.92,34,14,'#000');x.textAlign='left'}
+    if(lg){const t=seLogoSB(lg,max*.7,40);x.drawImage(t,ic-t.width/2,y+8);y+=t.height+8}else if(mk){fs=seSigdir(x,mk,'700 §px '+SE_SERIF,max,34,s=>s*.08);x.font=`700 ${fs}px ${SE_SERIF}`;y+=fs+12;seAralik(x,mk,ic,y,fs*.08,'c')}
+    const bc6=d.barkod&&seBarkodBits(p.bc)?p.bc:'';const ac=v.aciklama||(mk?'':p.name);if(ac){const L=oy+ch-(bc6?122:96);let f=32,r;for(;f>=14;f-=2){r=seIkiSatir(x,ac,'700',SE_SANS,max,f);if(y+r.fs+8+(r.sat.length-1)*Math.round(r.fs*1.15)+r.fs*.25<=L)break}y+=r.fs+8;y=seYazSatir(x,r,'700',SE_SANS,ic,y)}
+    const fy=seFiyat(v.fiyatK,v.u);if(fy){const fp=bc6?46:62;x.font=`900 ${fp}px ${SE_SERIF}`;x.textAlign='center';let tw=x.measureText(fy).width;if(tw>max-10){x.font=`900 ${Math.floor(fp*(max-10)/tw)}px ${SE_SERIF}`}x.fillText(fy,ic,oy+ch-(bc6?82:30))}if(bc6)seBarkod(x,bc6,ic,oy+ch-72,max*.9,30,13,'#000');x.textAlign='left'}
   const id=x.getImageData(0,0,W,H),pp=id.data;for(let i=0;i<pp.length;i+=4){const q=pp[i]<150?0:255;pp[i]=pp[i+1]=pp[i+2]=q;pp[i+3]=255}x.putImageData(id,0,0);return cv}
 /* Renkli 6'lı: 10×10 cm sayfa (300 dpi) 2×3 küçük renkli etiket; her biri büyük çizilip yumuşak küçültülür (keskin yazı) */
 async function seCizRenkli6(d,B){const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const cw=Math.floor(W/2),ch=Math.floor(H/3),ids=(d.slots&&d.slots.length?d.slots:[d.id]).slice(0,6);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
-  for(let i=0;i<6;i++){const pid=ids[i];if(!pid||!S.products[pid])continue;const p=S.products[pid],v=pid===d.id?{...d}:{...seVarsayilan(p),magaza:d.magaza,barkod:d.barkod};
-    const big=await seCiz({...v,boy:'b',mini:1},await seLogo(v.marka));x.drawImage(big,(i%2)*cw+1,Math.floor(i/2)*ch+1,cw-2,ch-2)}
+  for(let i=0;i<6;i++){const pid=ids[i];if(!pid||!S.products[pid])continue;const p=S.products[pid],v=pid===d.id?{...d}:{...seVarsayilan(p),magaza:d.magaza,barkod:d.barkod,logo:d.logo};
+    const big=await seCiz({...v,boy:'b',mini:1},v.logo!==false?await seLogo(v.marka):null);x.drawImage(big,(i%2)*cw+1,Math.floor(i/2)*ch+1,cw-2,ch-2)}
   x.strokeStyle='#bbb';x.lineWidth=1;x.setLineDash([8,8]);x.beginPath();x.moveTo(cw,0);x.lineTo(cw,H);[1,2].forEach(r=>{x.moveTo(0,ch*r);x.lineTo(W,ch*r)});x.stroke();x.setLineDash([]);return cv}
 async function seCizTermal(d,logoImg,B){if(B.alti)return seCizAlti(d,B);const W=B.w,H=B.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const ink='#000',ic=W/2,m1=24,m2=34,max=W-2*m2-40;x.strokeStyle=ink;x.lineWidth=4;x.strokeRect(m1,m1,W-2*m1,H-2*m1);x.lineWidth=2;x.strokeRect(m2,m2,W-2*m2,H-2*m2);x.fillStyle=ink;x.textBaseline='alphabetic';
@@ -134,8 +138,8 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='seAra'){UI.seQ
 function seLogoHtml(){const d=SE,logoVar=!!(S.media&&S.media['mlogo-'+seSlug(d.marka)]);return `<div class="field"><span>Marka logosu (isteğe bağlı)</span><div class="bar" style="flex-wrap:wrap;gap:8px">
      ${ADMIN?`<button type="button" class="btn" data-a="seLogoYukle">${logoVar?'Logoyu değiştir':'Logo yükle (PNG)'}</button>`:(logoVar?'':'<span class="muted">Logo yalnızca yönetici yükleyebilir.</span>')}
      ${logoVar?`<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="seLogoKul" ${d.logo?'checked':''}> Logoyu kullan</label>${ADMIN?'<button type="button" class="btn d" data-a="seLogoSil">Logoyu kaldır</button>':''}`:''}</div>
-     <small class="muted">Markanın kendi logo dosyasını yükleyin; saydam PNG en iyi sonucu verir. Logo bu marka için kaydedilir.</small></div>`}
-function seLogoBagla(){$('#seLogoKul')?.addEventListener('change',e=>{SE.logo=e.target.checked;seOnizle()})}
+     <small class="muted">Markanın kendi logo dosyasını yükleyin; saydam PNG en iyi sonucu verir. Logo bu marka için kaydedilir. <a href="#markalogo" data-a="closeSheet">Tüm marka logoları</a></small></div>`}
+function seLogoBagla(){$('#seLogoKul')?.addEventListener('change',e=>{SE.logo=e.target.checked;seLogoTercihYaz(SE.logo);seOnizle()})}
 function seAc(){const d=SE,p=S.products[d.id];if(!p)return;
   sheet('Sepet etiketi',`<canvas id="seOn" style="width:100%;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12);background:#f4efe6" aria-label="Etiket önizlemesi"></canvas>
    <label class="field"><span>Mağaza adı</span><input id="seMag" value="${esc(d.magaza)}"></label>
@@ -192,17 +196,17 @@ function esRozet(){const v=$('#view');if(!v||route()!=='urunler')return;let r=$(
   if(!r){r=document.createElement('button');r.type='button';r.id='esRozet';r.className='btn p';r.dataset.a='esAc';r.style.cssText='position:sticky;top:8px;z-index:20;margin:0 0 10px;display:inline-flex;gap:8px;align-items:center';v.prepend(r)}
   r.textContent=`🧺 Etiket sepeti: ${n} ürün${n>=6?' · Yazdır':' · '+(n%6)+'/6'}`;r.setAttribute('aria-label','Etiket sepeti, '+n+' ürün')}
 A.esAc=()=>esAc();
-function esAc(){setTimeout(()=>{$('#esBk')?.addEventListener('change',e=>seBarkodYaz(e.target.checked))},0);const a=esAl(),n=a.length,tam=Math.floor(n/6);
+function esAc(){setTimeout(()=>{$('#esBk')?.addEventListener('change',e=>seBarkodYaz(e.target.checked));$('#esLg')?.addEventListener('change',e=>seLogoTercihYaz(e.target.checked))},0);const a=esAl(),n=a.length,tam=Math.floor(n/6);
   sheet('Etiket sepeti',`<p class="muted" style="margin-top:0">Her 10 × 10 cm etikete 6 küçük fiyat etiketi basılır. ${n<6?`Yazdırmak için ${6-n} ürün daha ekleyin (ürün listesindeki 🧺).`:`${tam} etiket (${tam*6} ürün) yazdırılmaya hazır.`}</p>
    <div class="list">${a.map((id,i)=>{const p=S.products[id];return `<div class="row"><div class="m"><div class="t">${i+1}. ${esc(p.name)}</div><div class="d">${esc(pvar(p))} · ${esc(seFiyat(p.priceK,U(p)))}</div></div><button type="button" class="btn s" data-a="esSil" data-i="${i}" aria-label="${esc(p.name)} çıkar">×</button></div>${(i+1)%6===0&&i<n-1?'<hr style="border:0;border-top:1px dashed var(--line);margin:6px 0">':''}`}).join('')||'<p class="empty">Sepet boş.</p>'}</div>
-   ${n?`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="esBk" ${seBarkodTercih()?'checked':''}> Barkodlu etiket</label>`:''}
+   ${n?`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="esBk" ${seBarkodTercih()?'checked':''}> Barkodlu etiket</label><label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0 0"><input type="checkbox" id="esLg" ${seLogoTercih()?'checked':''}> Marka logosu (yüklenmiş markalarda) <a href="#markalogo" class="muted" data-a="closeSheet" style="margin-left:6px">Logolar</a></label>`:''}
    <div class="acts" style="margin-top:12px;flex-wrap:wrap">${n>=6?`<button type="button" class="btn p" data-a="esYazdir">🖨 İlk 6'yı yazdır (etiket yazıcısı)</button><button type="button" class="btn" data-a="esPdf">PDF 10×10 (${tam} etiket)</button>`:''}${n?`<button type="button" class="btn p" data-a="esRenkli">🖨 Renkli 10×10 yazdır (Epson) · ${Math.ceil(n/6)} sayfa</button><button type="button" class="btn" data-a="esA4">🖨 A4'e yazdır · ${Math.ceil(n/6)} sayfa</button><button type="button" class="btn s" data-a="esRenkliPdf">PDF olarak indir</button>`:''}${n?'<button type="button" class="btn d" data-a="esBosalt">Sepeti boşalt</button>':''}</div>
    ${n>=6?'<p class="muted" style="font-size:13px">Etiket yazıcısı: Argox yazıcısını seçin; kâğıt 100 × 100 mm, ölçek %100, kenar boşluğu Yok.</p>':''}
    ${n?'<p class="muted" style="font-size:13px">Renkli 10×10: Epson’da kâğıt boyutu 100 × 100 mm (Kullanıcı tanımlı), kalite Yüksek, ölçek %100, kenar boşluğu Yok. Her sayfaya 6 renkli etiket.</p>':''}
    ${n?'<p class="muted" style="font-size:13px">A4 yazıcı: A4 yapışkanlı etiket kâğıdına her sayfaya 6 renkli etiket (10 × 7 cm) basılır. Yazdırırken kâğıt A4, ölçek %100 (“Gerçek boyut”) seçin; kesim çizgilerinden kesin.</p>':''}`)}
 A.esSil=b=>{const a=esAl();a.splice(+b.dataset.i,1);esYaz(a);esAc();esRozet()};
 A.esBosalt=async()=>{if(!(await ask('Etiket sepeti boşaltılsın mı?','Boşalt',1)))return;esYaz([]);esAc();esRozet()};
-const esVeri=ids=>({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'t6',logo:false,barkod:seBarkodTercih()});
+const esVeri=ids=>({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'t6',logo:seLogoTercih(),barkod:seBarkodTercih()});
 A.esYazdir=async()=>{const a=esAl();if(a.length<6)return;const ids=a.slice(0,6),cv=await seCiz(esVeri(ids)),B=SE_BOY.t6;
   if(window.MARIFA_DESKTOP||!/claude\.ai|claudeusercontent/.test(location.host))await seYazdir(cv,B);else{await A.esPdf();}
   setTimeout(async()=>{if(await ask('Etiket düzgün basıldı mı? Basılan 6 ürün sepetten çıkarılsın.','Evet, çıkar')){esYaz(esAl().slice(6));esAc();esRozet()}},1500)};
@@ -211,21 +215,21 @@ A.esPdf=async()=>{const a=esAl(),tam=Math.floor(a.length/6);if(!tam)return;try{a
   await saveOk('MARIFA_EtiketSepeti_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'))};
 /* Renkli 10×10 cm (Epson): her sayfa 100×100 mm, 6 renkli küçük etiket; 300 dpi */
 A.esRenkli=async()=>{const a=esAl();if(!a.length)return;if(!seDogrudanYazdir())return A.esRenkliPdf();toast('Yazdırma hazırlanıyor…');
-  const sy=[];for(let i=0;i*6<a.length;i++){const ids=a.slice(i*6,i*6+6);sy.push([{cv:await seCiz({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'r6',logo:true}),x:0,y:0,w:100,h:100}])}
+  const sy=[];for(let i=0;i*6<a.length;i++){const ids=a.slice(i*6,i*6+6);sy.push([{cv:await seCiz({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'r6',logo:seLogoTercih()}),x:0,y:0,w:100,h:100}])}
   await seYazdirSayfa(sy,100,100,1);setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},2000)};
 A.esRenkliPdf=async()=>{const a=esAl();if(!a.length)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   toast('Renkli etiketler hazırlanıyor…');const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:[100,100]});
-  for(let i=0;i*6<a.length;i++){if(i)pdf.addPage([100,100]);const ids=a.slice(i*6,i*6+6),cv=await seCiz({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'r6',logo:true});pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,100,100,undefined,'FAST')}
+  for(let i=0;i*6<a.length;i++){if(i)pdf.addPage([100,100]);const ids=a.slice(i*6,i*6+6),cv=await seCiz({...seVarsayilan(S.products[ids[0]]),id:ids[0],slots:ids,boy:'r6',logo:seLogoTercih()});pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,100,100,undefined,'FAST')}
   await saveOk('MARIFA_Etiketler_10x10_renkli_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'));
   setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},1500)};
 /* A4 (mürekkepli/lazer yazıcı): sepetteki ürünler 10×7 cm renkli etiket olarak her A4'e 6 adet; kesim işaretli */
 A.esA4=async()=>{const a=esAl();if(!a.length)return;if(!seDogrudanYazdir())return A.esA4Pdf();toast('Yazdırma hazırlanıyor…');const B=SE_BOY.k,gx=(210-2*B.mmW)/3,gy=(297-3*B.mmH)/4,sy=[];
-  for(let i=0;i<a.length;i++){if(i%6===0)sy.push([]);const k=i%6,p=S.products[a[i]],d={...seVarsayilan(p),id:a[i],boy:'k',logo:true};sy[sy.length-1].push({cv:await seCiz(d,await seLogo(d.marka)),x:gx+(k%2)*(B.mmW+gx),y:gy+Math.floor(k/2)*(B.mmH+gy),w:B.mmW,h:B.mmH})}
+  for(let i=0;i<a.length;i++){if(i%6===0)sy.push([]);const k=i%6,p=S.products[a[i]],d={...seVarsayilan(p),id:a[i],boy:'k',logo:seLogoTercih()};sy[sy.length-1].push({cv:await seCiz(d,await seLogo(d.marka)),x:gx+(k%2)*(B.mmW+gx),y:gy+Math.floor(k/2)*(B.mmH+gy),w:B.mmW,h:B.mmH})}
   await seYazdirSayfa(sy,210,297,1);setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},2000)};
 A.esA4Pdf=async()=>{const a=esAl();if(!a.length)return;try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){return toast('PDF aracı yüklenemedi.',1)}
   toast('A4 etiketler hazırlanıyor…');const B=SE_BOY.k,{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'}),gx=(210-2*B.mmW)/3,gy=(297-3*B.mmH)/4;pdf.setDrawColor(180);pdf.setLineWidth(.2);
   for(let i=0;i<a.length;i++){if(i&&i%6===0)pdf.addPage();const k=i%6,c=k%2,r=Math.floor(k/2),px=gx+c*(B.mmW+gx),py=gy+r*(B.mmH+gy),p=S.products[a[i]];
-    const d={...seVarsayilan(p),id:a[i],boy:'k',logo:true},cv=await seCiz(d,await seLogo(d.marka));pdf.addImage(cv.toDataURL('image/png'),'PNG',px,py,B.mmW,B.mmH,undefined,'FAST');
+    const d={...seVarsayilan(p),id:a[i],boy:'k',logo:seLogoTercih()},cv=await seCiz(d,await seLogo(d.marka));pdf.addImage(cv.toDataURL('image/png'),'PNG',px,py,B.mmW,B.mmH,undefined,'FAST');
     [[px,py],[px+B.mmW,py],[px,py+B.mmH],[px+B.mmW,py+B.mmH]].forEach(([x0,y0])=>{const sx=x0===px?-1:1,sy=y0===py?-1:1;pdf.line(x0+sx*1.5,y0,x0+sx*5,y0);pdf.line(x0,y0+sy*1.5,x0,y0+sy*5)})}
   await saveOk('MARIFA_Etiketler_A4_'+today().replace(/-/g,'')+'.pdf',pdf.output('arraybuffer'));
   setTimeout(async()=>{if(await ask('Etiketler basıldı mı? Basılan ürünler sepetten çıkarılsın.','Evet, çıkar')){esYaz([]);esAc();esRozet()}},1500)};
