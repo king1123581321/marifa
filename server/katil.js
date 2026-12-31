@@ -14,9 +14,10 @@ module.exports = function (X) {
   const HIT = new Map(), limit = ip => { const n = Date.now(), a = (HIT.get(ip) || []).filter(t => n - t < 60e3); a.push(n); HIT.set(ip, a); return a.length > 20; };
   setInterval(() => { HIT.clear(); const n = Date.now(); for (const [k, d] of DAVET) if (n > d.exp) DAVET.delete(k); }, 5 * 60e3);
   const bul = t => /^[a-f0-9]{48}$/.test(String(t || '')) ? DAVET.get(sha(t)) || null : null;
-  function adresler() {
+  function adresler(req) {
     const port = CFG.httpsPort || 8443, out = [];
     if (CFG.publicUrl) out.push(String(CFG.publicUrl).replace(/\/+$/, ''));
+    if (CFG.behindProxy) { const h = String((req && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim(); if (/^[a-z0-9.-]+(:\d+)?$/i.test(h) && !out.includes('https://' + h)) out.push('https://' + h); return out; } // ters vekil arkasında doğrudan IP:port erişilmez
     let NI = {}; try { NI = os.networkInterfaces(); } catch (e) {} // kısıtlı systemd ortamında ağ arayüzleri okunamayabilir
     for (const i of Object.values(NI).flat()) if (i && i.family === 'IPv4' && !i.internal) out.push('https://' + i.address + ':' + port);
     return out;
@@ -31,7 +32,7 @@ module.exports = function (X) {
       const b = await body(req, 2048), t = crypto.randomBytes(24).toString('hex'), rol = b.dogrudan && ROLLER[b.rol] ? b.rol : '';
       DAVET.set(sha(t), { exp: Date.now() + SURE, rol, br: temiz(b.br, 40), by: se.email || '', byUid: se.uid });
       serverAudit('Personel QR daveti açıldı', rol ? 'Rol: ' + ROLLER[rol] : 'Onay bekleyecek', se.uid, se.email);
-      return send(res, 200, { t, adresler: adresler(), guvenli: X.secure(), sure: SURE });
+      return send(res, 200, { t, adresler: adresler(req), guvenli: X.secure(), sure: SURE });
     }
     if (limit(ip)) return send(res, 429, { error: 'Çok fazla deneme. Bir dakika sonra tekrar deneyin.' });
     if (p === '/api/katil/ac' && M === 'GET') {

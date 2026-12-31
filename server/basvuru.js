@@ -23,6 +23,7 @@ module.exports = function (X) {
   function adresler(req) {
     const port = CFG.httpsPort || 8443, out = [];
     if (CFG.publicUrl) out.push(String(CFG.publicUrl).replace(/\/+$/, ''));
+    if (CFG.behindProxy) { const h = String((req && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim(); if (/^[a-z0-9.-]+(:\d+)?$/i.test(h) && !out.includes('https://' + h)) out.push('https://' + h); return out; } // ters vekil arkasında doğrudan IP:port erişilmez
     let NI = {}; try { NI = os.networkInterfaces(); } catch (e) {} // kısıtlı systemd ortamında ağ arayüzleri okunamayabilir
     for (const i of Object.values(NI).flat()) if (i && i.family === 'IPv4' && !i.internal) out.push('https://' + i.address + ':' + port);
     return out;

@@ -10,9 +10,10 @@ module.exports = function (X) {
   const bul = t => { if (!/^[a-f0-9]{48}$/.test(String(t || ''))) return null; const h = sha(t); for (const [id, e] of ES) if (e.exp > Date.now() && crypto.timingSafeEqual(h, e.th)) return [id, e]; return null; };
   const cok = (k, n) => { const t = Date.now(), a = (HIT.get(k) || []).filter(z => t - z < 60e3); a.push(t); HIT.set(k, a); return a.length > n; };
   setInterval(() => { HIT.clear(); const n = Date.now(); for (const [id, e] of ES) if (n > e.exp) ES.delete(id); }, 10 * 60e3);
-  function adresler() {
+  function adresler(req) {
     const port = CFG.httpsPort || 8443, out = [];
     if (CFG.publicUrl) out.push(String(CFG.publicUrl).replace(/\/+$/, ''));
+    if (CFG.behindProxy) { const h = String((req && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim(); if (/^[a-z0-9.-]+(:\d+)?$/i.test(h) && !out.includes('https://' + h)) out.push('https://' + h); return out; } // ters vekil arkasında doğrudan IP:port erişilmez
     let NI = {}; try { NI = os.networkInterfaces(); } catch (e) {} // kısıtlı systemd ortamında ağ arayüzleri okunamayabilir
     for (const i of Object.values(NI).flat()) if (i && i.family === 'IPv4' && !i.internal) out.push('https://' + i.address + ':' + port);
     return out;
@@ -27,7 +28,7 @@ module.exports = function (X) {
     const p = u.pathname, M = req.method, ip = req.socket.remoteAddress || '';
     const kasa = () => { const y = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; return y && y.isStaff ? y : null; };
     /* ---- Telefondan giriş adresleri (aynı Wi-Fi) ---- */
-    if (p === '/api/okut/adres' && M === 'GET') { if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' }); return send(res, 200, { adresler: adresler(), guvenli: X.secure() }); }
+    if (p === '/api/okut/adres' && M === 'GET') { if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' }); return send(res, 200, { adresler: adresler(req), guvenli: X.secure() }); }
     /* ---- Kasa: yeni eşleşme QR'ı ---- */
     if (p === '/api/okut/yeni' && M === 'POST') {
       if (!kasa()) return send(res, 403, { error: 'Yetkiniz yok' });
@@ -36,7 +37,7 @@ module.exports = function (X) {
       const t = crypto.randomBytes(24).toString('hex'), id = crypto.randomBytes(6).toString('hex');
       ES.set(id, { th: sha(t), uid: se.uid, email: se.email || '', exp: Date.now() + SURE, kod: [], seq: 0, tel: null, sepet: null, foto: [], fseq: 0, fsay: [] });
       serverAudit('Telefon okuyucu bağlantısı oluşturuldu', 'kasa', se.uid, se.email);
-      return send(res, 200, { id, t, adresler: adresler(), guvenli: X.secure() });
+      return send(res, 200, { id, t, adresler: adresler(req), guvenli: X.secure() });
     }
     /* ---- Kasa: telefondan gelen barkodları al, sepet özetini telefona ilet ---- */
     if (p === '/api/okut/al' && M === 'POST') {
