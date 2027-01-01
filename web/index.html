@@ -4477,7 +4477,7 @@ A.invoice=async()=>{if(!FAT_ON())return;
    <h2>📄 Fatura / irsaliyeden ekle<button type="button" data-a="fatKapat" aria-label="Kapat">×</button></h2>
    ${u?`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div id="fatQr" style="background:#fff;padding:10px;border-radius:14px;width:200px;height:200px;flex:none"></div>
      <div style="flex:1;min-width:200px"><p style="margin:0 0 6px"><b>Telefonla çekin:</b> QR kodu telefon kamerasıyla okutun, açılan sayfada “Sayfa çek”e basıp faturanın her sayfasını çekin.</p><p class="muted" style="margin:0;font-size:13px">Sayfalar buraya kendiliğinden gelir. Telefon zaten bağlıysa telefondaki “Fatura / irsaliye çek” sekmesini kullanın.</p></div></div>`:''}
-   <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Bilgisayardan dosya seç<input id="fatDosya" type="file" accept="image/*" multiple hidden></label></div>
+   <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Bilgisayardan dosya seç<input id="fatDosya" type="file" accept="image/*,.xlsx,.xls,.csv,.ods,application/pdf" multiple hidden></label></div>
    <div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div>
    <button type="button" class="btn p" id="fatOku" data-a="fatOku" style="width:100%" disabled>✦ Yapay zekâ ile oku</button>
    <p class="muted" style="font-size:13px;margin:8px 0 0">Yapay zekâ ürün adı, kodu, barkodu, miktarı ve birim maliyeti okur. Onaylamadan önce hepsini kontrol edip satış fiyatlarını girersiniz.</p></div>`;
@@ -4485,7 +4485,7 @@ A.invoice=async()=>{if(!FAT_ON())return;
   if(u){const q=await qrCanvas(u,180),x=$('#fatQr');if(q&&x)x.appendChild(q)}};
 A.fatKapat=()=>fatKapa();
 A.fatSil=b=>{FAT.sayfa.splice(+b.dataset.i,1);fatSayfalar()};
-document.addEventListener('change',async e=>{if(e.target.id!=='fatDosya')return;const fs=[...e.target.files];e.target.value='';for(const f of fs){const url=await thumb(f,2000);FAT.sayfa.push({url,kaynak:'dosya'})}fatSayfalar()});
+document.addEventListener('change',async e=>{if(e.target.id!=='fatDosya')return;const fs=[...e.target.files];e.target.value='';for(const f of fs){if(!/^image\//.test(f.type||'')&&!/\.(jpe?g|png|webp|heic|gif|bmp)$/i.test(f.name||''))continue;const url=await thumb(f,2000);FAT.sayfa.push({url,kaynak:'dosya'})}fatSayfalar()});
 const FAT_PROMPT=`Bu görsel bir Türk tedarikçi faturasının ya da irsaliyesinin BİR SAYFASIDIR (ev tekstili, perdelik kumaş, züccaciye veya bebe giyimi). Bu sayfadaki bilgileri oku ve YALNIZCA şu biçimde bir JSON nesnesi döndür:
 {"supplier":{"name":"","taxNo":""},"documentType":"FATURA veya IRSALIYE","documentNo":"","date":"YYYY-AA-GG","lines":[{"description":"","supplierCode":"","barcode":"","qty":0,"unit":"ADET veya METRE veya TOP","unitPrice":0,"vatRate":0,"lineTotal":0}],"totals":{"net":0,"vat":0,"gross":0}}
 Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). unitPrice KDV hariç birim fiyattır; yalnızca KDV dahil fiyat varsa KDV'yi düşerek hesapla. lineTotal KDV hariç satır toplamıdır. Metre ile satılan kumaşlarda unit "METRE" ve qty metre cinsindendir. Renk ve beden bilgisini description içinde bırak. Bu sayfada olmayan alanı boş metin ya da 0 bırak (toplamlar genelde son sayfadadır); ASLA tahmin edip uydurma. Fiyatsız irsaliyede fiyatları 0 bırak.`;
@@ -6224,7 +6224,7 @@ const fatSay35=fatSayfalar;fatSayfalar=function(...a){const r=fatSay35.apply(thi
 const inv35=A.invoice;A.invoice=async()=>{if(!FAT_ON())return;const ocr=GRS_ACIK()&&await varMi('vendor/tesseract/tesseract.min.js');
   if(!fatAI()){if(!ocr)return toast('Yapay zekâ bağlı değil ve çevrimdışı OCR paketi yok. '+PAKET_YOK,1);
     fatKapa();const d=document.createElement('div');d.id='fatDlg';d.innerHTML=`<style>${OKU_CSS.replace(/#okuDlg/g,'#fatDlg')}#fatDlg .bx{max-width:560px}</style><div class="bx" role="dialog" aria-modal="true" aria-label="Fatura ya da irsaliyeden ürün ekle"><h2>📄 Fatura / irsaliyeden ekle<button type="button" data-a="fatKapat" aria-label="Kapat">×</button></h2>
-      <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Dosya seç<input id="fatDosya" type="file" accept="image/*" multiple hidden></label></div><div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div></div>`;
+      <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Dosya seç<input id="fatDosya" type="file" accept="image/*,.xlsx,.xls,.csv,.ods,application/pdf" multiple hidden></label></div><div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div></div>`;
     d.addEventListener('click',e=>{if(e.target===d)fatKapa()});document.body.appendChild(d)}
   else await inv35();
   const bx=$('#fatDlg .bx');if(!bx||!ocr)return;
@@ -8329,6 +8329,22 @@ A.kaKuralEkle=async()=>{if(!ADMIN)return;const k=String($('#kaK')?.value||'').tr
 A.kaKuralSil=async b=>{if(!ADMIN)return;const l=kaKurallar();const r=l[+b.dataset.i];if(!r)return;l.splice(+b.dataset.i,1);await put('settings','main',{...clone(SET()),katKurallar:l});audit('Kategori kuralı silindi','“'+r.k+'” → '+r.c);KA_SEC={};render()};
 /* Yeni ürün kaydedilirken kategori boşsa öneriyi kendiliğinden yaz (yalnızca boşsa; kullanıcının yazdığına dokunmaz) */
 const kaPut=put;put=async function(col,id,d,...r){if(col==='products'&&d&&!String(d.cat||'').trim()&&d.name&&SET().katOto!==false&&!(S.products&&S.products[id])){const o=kaOner(d,kaMevcut());if(o)d={...d,cat:o.c}}return kaPut.call(this,col,id,d,...r)};
+
+/* ================= Modül 74 — Fatura penceresinden Excel/CSV =================
+   "Fatura / irsaliyeden ekle" penceresinde "Bilgisayardan dosya seç" artık Excel (.xlsx/.xls/.ods) ve CSV dosyalarını da gösterir.
+   Seçilen tablo dosyası, fotoğraf okumaya gitmez; "Excel fiyat listesi" akışına (Modül 41/60: sütun eşleme, yeni ürün, mal kabul,
+   alış faturası) aktarılır. Pencerede seçili firma, Excel'deki "Tedarikçi" alanına yazılır. Yalnızca sahip/yönetici (xlsImp kuralı).
+   PDF seçilirse okunmaz; fotoğrafını çekmesi ya da ekran görüntüsü alması söylenir. */
+const FX_TABLO=/\.(xlsx|xls|csv|ods)$/i;
+function fxFirmaAdi(){const s=$('#fatFirma');if(!s)return '';if(s.value==='__yeni')return String($('#fatFirmaYeni')?.value||'').trim();if(!s.value)return '';const f=S.firms&&S.firms[s.value];return String((f&&f.name)||s.options[s.selectedIndex]?.text||'').trim()}
+document.addEventListener('change',async e=>{const t=e.target;if(!t||t.id!=='fatDosya')return;const fs=[...(t.files||[])];
+  if(fs.some(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'))toast('PDF fatura doğrudan okunamıyor: sayfaların fotoğrafını çekin ya da ekran görüntüsü alıp seçin. Excel/CSV dosyası da seçebilirsiniz.',1);
+  const tb=fs.find(f=>FX_TABLO.test(f.name||''));if(!tb)return;
+  if(!ADMIN){toast('Excel dosyasını yalnızca yönetici içe aktarır.',1);return}
+  const firma=fxFirmaAdi();if(typeof fatKapa==='function')fatKapa();A.xlsImp();
+  await new Promise(r=>setTimeout(r,60));const inp=$('#xlF');if(!inp)return;
+  try{const dt=new DataTransfer();dt.items.add(tb);inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}))}catch(x){toast('Dosyayı bu pencerede yeniden seçin.',1);return}
+  if(firma)for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,250));const k=$('#xlFirma');if(k){if(!k.value)k.value=firma;break}}},true);
 
 
 

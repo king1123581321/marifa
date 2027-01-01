@@ -18,7 +18,7 @@ A.invoice=async()=>{if(!FAT_ON())return;
    <h2>📄 Fatura / irsaliyeden ekle<button type="button" data-a="fatKapat" aria-label="Kapat">×</button></h2>
    ${u?`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div id="fatQr" style="background:#fff;padding:10px;border-radius:14px;width:200px;height:200px;flex:none"></div>
      <div style="flex:1;min-width:200px"><p style="margin:0 0 6px"><b>Telefonla çekin:</b> QR kodu telefon kamerasıyla okutun, açılan sayfada “Sayfa çek”e basıp faturanın her sayfasını çekin.</p><p class="muted" style="margin:0;font-size:13px">Sayfalar buraya kendiliğinden gelir. Telefon zaten bağlıysa telefondaki “Fatura / irsaliye çek” sekmesini kullanın.</p></div></div>`:''}
-   <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Bilgisayardan dosya seç<input id="fatDosya" type="file" accept="image/*" multiple hidden></label></div>
+   <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Bilgisayardan dosya seç<input id="fatDosya" type="file" accept="image/*,.xlsx,.xls,.csv,.ods,application/pdf" multiple hidden></label></div>
    <div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div>
    <button type="button" class="btn p" id="fatOku" data-a="fatOku" style="width:100%" disabled>✦ Yapay zekâ ile oku</button>
    <p class="muted" style="font-size:13px;margin:8px 0 0">Yapay zekâ ürün adı, kodu, barkodu, miktarı ve birim maliyeti okur. Onaylamadan önce hepsini kontrol edip satış fiyatlarını girersiniz.</p></div>`;
@@ -26,7 +26,7 @@ A.invoice=async()=>{if(!FAT_ON())return;
   if(u){const q=await qrCanvas(u,180),x=$('#fatQr');if(q&&x)x.appendChild(q)}};
 A.fatKapat=()=>fatKapa();
 A.fatSil=b=>{FAT.sayfa.splice(+b.dataset.i,1);fatSayfalar()};
-document.addEventListener('change',async e=>{if(e.target.id!=='fatDosya')return;const fs=[...e.target.files];e.target.value='';for(const f of fs){const url=await thumb(f,2000);FAT.sayfa.push({url,kaynak:'dosya'})}fatSayfalar()});
+document.addEventListener('change',async e=>{if(e.target.id!=='fatDosya')return;const fs=[...e.target.files];e.target.value='';for(const f of fs){if(!/^image\//.test(f.type||'')&&!/\.(jpe?g|png|webp|heic|gif|bmp)$/i.test(f.name||''))continue;const url=await thumb(f,2000);FAT.sayfa.push({url,kaynak:'dosya'})}fatSayfalar()});
 const FAT_PROMPT=`Bu görsel bir Türk tedarikçi faturasının ya da irsaliyesinin BİR SAYFASIDIR (ev tekstili, perdelik kumaş, züccaciye veya bebe giyimi). Bu sayfadaki bilgileri oku ve YALNIZCA şu biçimde bir JSON nesnesi döndür:
 {"supplier":{"name":"","taxNo":""},"documentType":"FATURA veya IRSALIYE","documentNo":"","date":"YYYY-AA-GG","lines":[{"description":"","supplierCode":"","barcode":"","qty":0,"unit":"ADET veya METRE veya TOP","unitPrice":0,"vatRate":0,"lineTotal":0}],"totals":{"net":0,"vat":0,"gross":0}}
 Kurallar: Sayıları JSON sayısı olarak yaz (Türkçe 1.250,50 → 1250.5). unitPrice KDV hariç birim fiyattır; yalnızca KDV dahil fiyat varsa KDV'yi düşerek hesapla. lineTotal KDV hariç satır toplamıdır. Metre ile satılan kumaşlarda unit "METRE" ve qty metre cinsindendir. Renk ve beden bilgisini description içinde bırak. Bu sayfada olmayan alanı boş metin ya da 0 bırak (toplamlar genelde son sayfadadır); ASLA tahmin edip uydurma. Fiyatsız irsaliyede fiyatları 0 bırak.`;

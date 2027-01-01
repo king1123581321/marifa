@@ -21,7 +21,7 @@ const fatSay35=fatSayfalar;fatSayfalar=function(...a){const r=fatSay35.apply(thi
 const inv35=A.invoice;A.invoice=async()=>{if(!FAT_ON())return;const ocr=GRS_ACIK()&&await varMi('vendor/tesseract/tesseract.min.js');
   if(!fatAI()){if(!ocr)return toast('Yapay zekâ bağlı değil ve çevrimdışı OCR paketi yok. '+PAKET_YOK,1);
     fatKapa();const d=document.createElement('div');d.id='fatDlg';d.innerHTML=`<style>${OKU_CSS.replace(/#okuDlg/g,'#fatDlg')}#fatDlg .bx{max-width:560px}</style><div class="bx" role="dialog" aria-modal="true" aria-label="Fatura ya da irsaliyeden ürün ekle"><h2>📄 Fatura / irsaliyeden ekle<button type="button" data-a="fatKapat" aria-label="Kapat">×</button></h2>
-      <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Dosya seç<input id="fatDosya" type="file" accept="image/*" multiple hidden></label></div><div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div></div>`;
+      <div class="acts" style="margin:12px 0"><label class="btn s" style="cursor:pointer">🖥 Dosya seç<input id="fatDosya" type="file" accept="image/*,.xlsx,.xls,.csv,.ods,application/pdf" multiple hidden></label></div><div id="fatL" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px"></div></div>`;
     d.addEventListener('click',e=>{if(e.target===d)fatKapa()});document.body.appendChild(d)}
   else await inv35();
   const bx=$('#fatDlg .bx');if(!bx||!ocr)return;
