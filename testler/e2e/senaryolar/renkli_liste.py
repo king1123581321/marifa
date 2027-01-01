@@ -1,0 +1,44 @@
+"""Renkli A4 fiyat listesi (logolu) ve kategorileri otomatik ayırma."""
+from ortak import *
+import base64, os as _o
+async def senaryo(b):
+    ctx = await b.new_context(viewport={'width': 1366, 'height': 900}); pg = await ctx.new_page(); E = pg.evaluate
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await kurulum(pg, ornek=True)
+    # deneme ürünleri: iki markalı alez, bir markasız alez
+    await E("""(async()=>{const P=__x.put;await P('products','alz1',{name:'Sıvı geçirmez alez 160x200',priceK:64990,marka:'Özdilek',bc:'8690000000012',stock:0});
+      await P('products','alz2',{name:'Fitted alez 90x190',priceK:34900,marka:'Özdilek'});await P('products','alz3',{name:'Bambu alez çift kişilik',priceK:89900});
+      await P('products','ka1',{name:'Porselen yemek takımı 24 parça',priceK:250000,cat:''})})()""")
+    await pg.wait_for_timeout(800)
+    bekle(await E("__x.S.products.alz1.cat") == 'Alez' and await E("__x.S.products.ka1.cat") == 'Züccaciye', 'yeni ürünün kategorisi kendiliğinden yazıldı')
+    bekle(await E("__x.kaOner({name:'Ranforce nevresim takımı çift'}).c") == 'Nevresim Takımı', 'nevresim önerisi')
+    # mağaza/marka logoları
+    from PIL import Image, ImageDraw
+    im = Image.new('RGBA', (500, 160), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rectangle((20, 40, 480, 120), fill=(140, 30, 40, 255))
+    lp = _o.path.join(E2E_DIR, 'lg.png'); im.save(lp)
+    await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1200)
+    async with pg.expect_file_chooser() as fc: await pg.click('[data-a=flrMLogo]')
+    await (await fc.value).set_files(lp); await pg.wait_for_timeout(1500)
+    bekle(await E("!!__x.S.media['magaza-logo']"), 'mağaza logosu yüklendi')
+    await pg.fill('#flrQ', 'alez'); await pg.wait_for_timeout(1500)
+    bekle('3 ürün' in await pg.locator('#flrSay').inner_text(), 'alez araması 3 ürün buldu')
+    bekle(await pg.locator('#flrOn img').count() == 1, 'önizleme çizildi')
+    await pg.fill('#flrInd', '10'); await pg.wait_for_timeout(300)
+    bekle(await E("__x.flr.ind(64990)") == 58400, 'indirim kuruşta, tam liraya yuvarlandı (649,90 → 584)')
+    # sayfa görüntüsü ve PDF
+    cv = await E("(async()=>{__x.flr.set({q:'alez',ind:10,qr:'https://ornek.com',grup:true,foto:true,bc:true});const s=await __x.flr.ciz(__x.flr.urun());return [s.length,s[0].toDataURL('image/png')]})()")
+    open('/tmp/flr_s1.png', 'wb').write(base64.b64decode(cv[1].split(',')[1])); bekle(cv[0] == 1, 'tek sayfa')
+    cok = await E("(async()=>{const P=__x.put;for(let i=0;i<30;i++)await P('products','ax'+i,{name:'Deneme alez '+i,priceK:10000+i*100});__x.flr.set({q:'alez',foto:false});return (await __x.flr.ciz(__x.flr.urun())).length})()")
+    bekle(cok >= 2, f'çok ürün birden çok sayfa ({cok})')
+    await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1000)
+    # kategori ekranı
+    await E("__x.put('products','kx1',{name:'Pamuklu havlu 50x90',priceK:12000,cat:'Diğer'})"); await pg.wait_for_timeout(300)
+    await pg.goto(U + '#kategoriayir'); await pg.wait_for_timeout(1200)
+    bekle(await pg.locator('[data-ka-sec="kx1"]').count() == 1, 'Diğer kategorideki havlu önerildi')
+    await pg.click('[data-a=kaUygula]'); await pg.click('#dlgOk'); await pg.wait_for_timeout(800)
+    bekle(await E("__x.S.products.kx1.cat") == 'Havlu', 'kategori uygulandı')
+    await pg.click('details summary'); await pg.fill('#kaK', 'bambu'); await pg.fill('#kaC', 'Bambu Ürünler'); await pg.click('[data-a=kaKuralEkle]'); await pg.wait_for_timeout(600)
+    bekle(await E("__x.kaOner({name:'Bambu alez çift kişilik'}).c") == 'Bambu Ürünler', 'kendi kuralı sözlükten önce uygulanır')
+    bekle(not errs, 'sayfa hatası yok: ' + '; '.join(errs))
+    await ctx.close()
+calistir(senaryo)
