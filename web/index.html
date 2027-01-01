@@ -8173,21 +8173,23 @@ function flrUst(x,W,M,ilk,bLogo,mAd,tarih){const C=FLR_RENK;if(bLogo)flrSigdir(x
     x.fillStyle=C.ink;x.textAlign='right';x.font=`700 ${ilk?64:44}px ${SE_SERIF}`;x.fillText(flrKisalt(x,flrBaslik(),W-2*M-420),W-M,ilk?150:125);
     x.font=`500 28px ${SE_SANS}`;x.fillStyle=C.gri;const alt=[String(FLR.alt||'').trim(),tarih].filter(Boolean).join(' · ');x.fillText(flrKisalt(x,alt,W-2*M-420),W-M,ilk?200:165);
     if(ilk&&(parseInt(FLR.ind,10)||0)>0){x.fillStyle=C.vurgu;x.font=`800 34px ${SE_SANS}`;x.fillText('Kampanya: %'+(parseInt(FLR.ind,10))+' indirimli fiyatlar',W-M,250)}}
-function flrAlt(c,flrW,flrH,M,i,n,qrs,mAd,tarih){qrs=(qrs||[]).filter(q=>q&&q.cv);const fy=flrH-250,q=flrW<1100?124:150,QW=qrs.length?qrs.length*(q+26)+10:0;
-    c.strokeStyle=FLR_RENK.altin;c.lineWidth=2;c.beginPath();c.moveTo(M,fy);c.lineTo(flrW-M-QW,fy);c.stroke();
-    c.textAlign='left';c.fillStyle=FLR_RENK.ink;c.font=`700 28px ${SE_SANS}`;c.fillText(flrKisalt(c,mAd,flrW-2*M-QW),M,fy+46);
+function flrAlt(c,flrW,flrH,M,i,n,qrs,mAd,tarih){qrs=(qrs||[]).filter(q=>q&&q.cv);const fy=flrH-250,q=flrW<1100?124:150;
+    const sol=qrs.filter(o=>o.sol),sag=qrs.filter(o=>!o.sol),SW=sol.length?sol.length*(q+26)+14:0,QW=sag.length?sag.length*(q+26)+10:0,TX=M+SW,TW=flrW-2*M-SW-QW;
+    c.strokeStyle=FLR_RENK.altin;c.lineWidth=2;c.beginPath();c.moveTo(M,fy);c.lineTo(flrW-M,fy);c.stroke();
+    const kutu=(o,x0)=>{c.fillStyle='#fff';c.fillRect(x0-8,fy+6,q+16,q+16);c.drawImage(o.cv,x0,fy+14,q,q);
+      if(o.et){c.fillStyle=FLR_RENK.ink;c.textAlign='center';let f=18;c.font=`700 ${f}px ${SE_SANS}`;while(f>12&&c.measureText(o.et).width>q+20){f--;c.font=`700 ${f}px ${SE_SANS}`}c.fillText(o.et,x0+q/2,fy+q+46)}};
+    sol.forEach((o,j)=>kutu(o,M+8+j*(q+26)));sag.forEach((o,j)=>kutu(o,flrW-M-(sag.length-j)*(q+26)+18));
+    c.textAlign='left';c.fillStyle=FLR_RENK.ink;c.font=`700 28px ${SE_SANS}`;c.fillText(flrKisalt(c,mAd,TW),TX,fy+46);
     c.font=`500 24px ${SE_SANS}`;c.fillStyle=FLR_RENK.gri;const ig=String(FLR.igAd||SET().ig||'').trim().replace(/^@/,''),il=[SET().phone?'Tel: '+SET().phone:'',ig?'Instagram @'+ig:''].filter(Boolean).join('   ·   ');
-    if(il)c.fillText(flrKisalt(c,il,flrW-2*M-QW),M,fy+84);if(SET().address)c.fillText(flrKisalt(c,String(SET().address),flrW-2*M-QW),M,fy+118);
-    const notlar=[FLR.kdv?'Fiyatlarımıza KDV dahildir.':'','Fiyatlar '+tarih+' tarihlidir; stok ve fiyat değişebilir.'].filter(Boolean).join(' ');c.font=`500 21px ${SE_SANS}`;c.fillText(flrKisalt(c,notlar,flrW-2*M-QW-150),M,fy+152);
-    c.textAlign='right';c.fillText('Sayfa '+(i+1)+' / '+n,flrW-M-QW,fy+152);
-    qrs.forEach((o,j)=>{const x0=flrW-M-(qrs.length-j)*(q+26)+26;c.fillStyle='#fff';c.fillRect(x0-8,fy-4,q+16,q+16);c.drawImage(o.cv,x0,fy+4,q,q);
-      if(o.et){c.fillStyle=FLR_RENK.ink;c.textAlign='center';let f=18;c.font=`700 ${f}px ${SE_SANS}`;while(f>12&&c.measureText(o.et).width>q+20){f--;c.font=`700 ${f}px ${SE_SANS}`}c.fillText(o.et,x0+q/2,fy+q+36)}})}
+    if(il)c.fillText(flrKisalt(c,il,TW),TX,fy+84);if(SET().address)c.fillText(flrKisalt(c,String(SET().address),TW),TX,fy+118);
+    const notlar=[FLR.kdv?'Fiyatlarımıza KDV dahildir.':'','Fiyatlar '+tarih+' tarihlidir; stok ve fiyat değişebilir.'].filter(Boolean).join(' ');c.font=`500 21px ${SE_SANS}`;c.fillText(flrKisalt(c,notlar,TW-150),TX,fy+152);
+    c.textAlign='right';c.fillText('Sayfa '+(i+1)+' / '+n,TX+TW,fy+152)}
 /* Tüm sayfaları tuvale çizer. Dönen: canvas dizisi (A4, 200 dpi). */
 async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const SUT=!!flrBoy().sutun;const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),bLogo=await flrBaslikLogo(),C=FLR_RENK;
   const logolar=new Map();for(const p of ps){const m=String(p.marka||'').trim();if(m&&!logolar.has(m))logolar.set(m,await seLogo(m))}
   const foto=new Map();if(FLR.foto)for(const p of ps){const s=photo(p.id);if(s)foto.set(p.id,await flrResim(s))}
-  const qr=[],qrEkle=async(u,et)=>{try{const c=await qrCanvas(u,300);if(c)qr.push({cv:c,et})}catch(e){}};
-  if(FLR.kayitQr&&SET().kayitQr)await qrEkle(SET().kayitQr,'Müşteri kaydı');
+  const qr=[],qrEkle=async(u,et,sol)=>{try{const c=await qrCanvas(u,300);if(c)qr.push({cv:c,et,sol:!!sol})}catch(e){}};
+  if(FLR.kayitQr&&SET().kayitQr)await qrEkle(SET().kayitQr,'Müşteri kaydı',1);
   {const ig=String(FLR.igAd||SET().ig||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(FLR.igQr&&ig)await qrEkle('https://instagram.com/'+ig,'Instagram');}
   if(String(FLR.qr||'').trim())await qrEkle(String(FLR.qr).trim(),'');
   const dar=flrW<1100,M=dar?70:96,LW=dar?160:236,FW=dar?210:250,ind=(parseInt(FLR.ind,10)||0)>0;let RH=FLR.foto?(dar?150:168):(dar?124:136);const fotoSiz=dar&&FLR.foto&&ts.length>1;if(fotoSiz)RH=124;const FOTO=FLR.foto&&!fotoSiz,tarih=new Date().toLocaleDateString('tr-TR');
