@@ -18,7 +18,7 @@ module.exports = function (X) {
   // Kaba kuvvete karşı: IP başına dakikada en fazla 30 genel istek
   const HIT = new Map();
   const limit = ip => { const n = Date.now(), a = (HIT.get(ip) || []).filter(t => n - t < 60e3); a.push(n); HIT.set(ip, a); return a.length > 30; };
-  setInterval(() => { HIT.clear(); const n = Date.now(); for (const [id, d] of docs()) if (n > Date.parse(d.exp || d.at || 0) + TUT) serverWrite('basvuru/' + id, null); }, 15 * 60e3);
+  setInterval(() => { HIT.clear(); const n = Date.now(); for (const [id, d] of docs()) if (d.tur !== 'kalici' && n > Date.parse(d.exp || d.at || 0) + TUT) serverWrite('basvuru/' + id, null); }, 15 * 60e3);
 
   function adresler(req) {
     const port = CFG.httpsPort || 8443, out = [];
@@ -37,6 +37,17 @@ module.exports = function (X) {
       const t = crypto.randomBytes(24).toString('hex'), id = crypto.randomBytes(6).toString('hex'), at = new Date().toISOString();
       serverWrite('basvuru/' + id, { th: sha(t), st: 'bekle', at, exp: new Date(Date.now() + SURE).toISOString(), by: se.email || '', form: null, kod: '', deneme: 0 });
       return send(res, 200, { id, t, adresler: adresler(req), guvenli: X.secure() });
+    }
+    /* ---- Yönetici: kalıcı kayıt QR'ı (fiyat listesi, afiş). Bağlantı açılınca 24 saatlik tek kullanımlık başvuru üretilir. ---- */
+    if (p === '/api/basvuru/kalici-yeni' && M === 'POST') {
+      const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; if (!x || !x.isAdmin) return send(res, 403, { error: 'Kalıcı kayıt QR’ını yalnızca sahip/yönetici oluşturur' });
+      const k = crypto.randomBytes(24).toString('hex'); serverWrite('basvuru/kalici', { tur: 'kalici', kh: sha(k), at: new Date().toISOString(), by: se.email || '' });
+      serverAudit('Kalıcı müşteri kayıt QR’ı oluşturuldu', 'Eski basılı QR’lar geçersiz', se.uid, se.email);
+      return send(res, 200, { k, adresler: adresler(req), guvenli: X.secure() });
+    }
+    if (p === '/api/basvuru/kalici-kapat' && M === 'POST') {
+      const x = se ? ctx(se, q => (DOCS.get(q) || {}).d) : null; if (!x || !x.isAdmin) return send(res, 403, { error: 'Yetkiniz yok' });
+      serverWrite('basvuru/kalici', null); serverAudit('Kalıcı müşteri kayıt QR’ı kapatıldı', '', se.uid, se.email); return send(res, 200, { ok: true });
     }
     /* ---- Personel: sözleşme için uzaktan imza bağlantısı ---- */
     if (p === '/api/basvuru/imza-yeni' && M === 'POST') {
@@ -65,6 +76,15 @@ module.exports = function (X) {
     }
     /* ---- Müşteri (girişsiz, yalnızca bağlantıdaki anahtarla) ---- */
     if (limit(ip)) return send(res, 429, { error: 'Çok fazla deneme. Bir dakika sonra tekrar deneyin.' });
+    if (p === '/api/basvuru/kalici-ac' && M === 'GET') {
+      const k = String(u.searchParams.get('k') || ''), kd = (DOCS.get('basvuru/kalici') || {}).d;
+      if (!/^[a-f0-9]{48}$/.test(k) || !kd || !kd.kh || !crypto.timingSafeEqual(Buffer.from(sha(k)), Buffer.from(kd.kh))) return send(res, 404, { error: 'Bu kayıt QR’ı artık geçerli değil. Mağazadan güncel QR’ı isteyin.' });
+      const n = Date.now(), son = docs().filter(([, d]) => d.kaynak === 'kalici' && d.st === 'bekle' && n - Date.parse(d.at) < 3600e3).length;
+      if (son >= 60) return send(res, 429, { error: 'Şu anda çok fazla kayıt açıldı. Biraz sonra tekrar deneyin.' });
+      const t = crypto.randomBytes(24).toString('hex'), id = crypto.randomBytes(6).toString('hex'), at = new Date().toISOString();
+      serverWrite('basvuru/' + id, { th: sha(t), st: 'bekle', at, exp: new Date(n + TUT).toISOString(), by: 'Kalıcı QR', kaynak: 'kalici', form: null, kod: '', deneme: 0 });
+      return send(res, 200, { t });
+    }
     if (p === '/api/basvuru/ac' && M === 'GET') {
       const h = byToken(u.searchParams.get('t')); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });
       const [, d] = h, s = ayar(); if (Date.now() > Date.parse(d.exp) && d.st === 'bekle') return send(res, 410, { error: 'Bağlantının süresi doldu. Mağazadan yeni QR kod isteyin.' });
@@ -76,7 +96,7 @@ module.exports = function (X) {
           satirlar: d.satirlar || [],
           toplam: o.totalK || 0, pesinat: o.downK || 0, taksit: (o.inst || []).map(i => ({ vade: i.due, tutar: i.amt })) } });
       }
-      return send(res, 200, { st: d.st, magaza: s.name || 'Mağaza', metin: s.kvkkMetin || '', tel: d.form ? d.form.tel.slice(0, 4) + ' *** ** ' + d.form.tel.slice(-2) : '' });
+      return send(res, 200, { st: d.st, kalici: d.kaynak === 'kalici', magaza: s.name || 'Mağaza', metin: s.kvkkMetin || '', tel: d.form ? d.form.tel.slice(0, 4) + ' *** ** ' + d.form.tel.slice(-2) : '' });
     }
     if (p === '/api/basvuru/gonder' && M === 'POST') {
       const b = await body(req, 16384), h = byToken(b.t); if (!h) return send(res, 404, { error: 'Bağlantı geçersiz.' });

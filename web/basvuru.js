@@ -1,5 +1,14 @@
 // Müşteri öz-kayıt sayfası (girişsiz; bağlantıdaki tek kullanımlık anahtarla çalışır)
+// Kalıcı QR (#k=): sunucudan 24 saatlik tek kullanımlık anahtar alınır, sayfa o anahtarla yeniden açılır.
 (function () {
+  const k = (location.hash.match(/k=([a-f0-9]{48})/) || [])[1]; if (!k) return;
+  fetch('/api/basvuru/kalici-ac?k=' + k, { credentials: 'omit' }).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+    if (!ok || !j.t) { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;font:16px system-ui;color:#b00">' + String((j && j.error) || 'Bağlantı açılamadı.').replace(/</g, '&lt;') + '</p>'); return; }
+    location.replace(location.pathname + '#t=' + j.t); location.reload();
+  }).catch(() => document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;font:16px system-ui;color:#b00">Bağlantı kurulamadı. İnternetinizi kontrol edip yeniden deneyin.</p>'));
+})();
+(function () {
+  if (/[#&]k=/.test(location.hash)) return;
   const t = (location.hash.match(/t=([a-f0-9]{48})/) || [])[1] || '', $ = s => document.querySelector(s);
   const show = (id, on) => $(id).classList.toggle('hide', !on);
   const call = async (p, b) => { const r = await fetch(p, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-mrf': '1' }, body: JSON.stringify(b), credentials: 'omit' } : { credentials: 'omit' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Bağlantı hatası (' + r.status + ')'); return j; };
@@ -12,7 +21,7 @@
     $('#mg').textContent = durum.magaza; document.title = durum.magaza + ' · Müşteri kaydı';
     $('#metin').textContent = (durum.metin || VARS).replace(/\{MAGAZA\}/g, durum.magaza);
     if (durum.st === 'bekle') show('#f', true);
-    else if (durum.st === 'dolu') { $('#telM').textContent = durum.tel; show('#dog', true); }
+    else if (durum.st === 'dolu') { $('#telM').textContent = durum.tel; show('#dog', true); if (durum.kalici && !$('#kNot')) $('#dog').insertAdjacentHTML('afterbegin', '<p id="kNot" style="background:#eef7ee;padding:10px;border-radius:10px">✓ Kaydınız mağazaya ulaştı. Telefonunuzu doğrulamak için mağaza size WhatsApp ya da SMS ile kod gönderecek; kodu aşağıya yazın. Bu sayfayı kapatsanız da mağazaya uğradığınızda kaydınız tamamlanır.</p>'); }
     else show('#son', true);
   }
   $('#f').addEventListener('submit', async e => {

@@ -10,7 +10,7 @@
 R.renkliliste='Renkli fiyat listesi';
 BL_EK.push({r:'renkliliste',t:'Renkli fiyat listesi',d:'A4 renkli, marka logolu fiyat listesi: yazdır, PDF, paylaş'});
 BL_BOLUM.push(['renkliliste','Renkli fiyat listesi','urun',1]);
-const FLR_VARS={boy:'a4',q:'',kat:'',marka:'',stok:false,tur:['p'],ind:0,yuv:true,foto:true,bc:false,grup:true,kdv:true,qr:'',baslik:'',alt:'',sira:'ad'};
+const FLR_VARS={boy:'a4',kayitQr:true,igQr:true,igAd:'',q:'',kat:'',marka:'',stok:false,tur:['p'],ind:0,yuv:true,foto:true,bc:false,grup:true,kdv:true,qr:'',baslik:'',alt:'',sira:'ad'};
 let FLR={...FLR_VARS,...(UI.flr||{})};const flrKaydet=()=>{UI.flr={...FLR}};
 let flrW=1654,flrH=2339;
 /* Kâğıt: t=tasarım boyutu (px, yazılar aynı büyüklükte kalır), mm=basılan kâğıt; iki=A4 yatay kâğıda iki A5 (k: aynı sayfadan iki kopya) */
@@ -63,18 +63,23 @@ function flrUst(x,W,M,ilk,bLogo,mAd,tarih){const C=FLR_RENK;if(bLogo)flrSigdir(x
     x.fillStyle=C.ink;x.textAlign='right';x.font=`700 ${ilk?64:44}px ${SE_SERIF}`;x.fillText(flrKisalt(x,flrBaslik(),W-2*M-420),W-M,ilk?150:125);
     x.font=`500 28px ${SE_SANS}`;x.fillStyle=C.gri;const alt=[String(FLR.alt||'').trim(),tarih].filter(Boolean).join(' · ');x.fillText(flrKisalt(x,alt,W-2*M-420),W-M,ilk?200:165);
     if(ilk&&(parseInt(FLR.ind,10)||0)>0){x.fillStyle=C.vurgu;x.font=`800 34px ${SE_SANS}`;x.fillText('Kampanya: %'+(parseInt(FLR.ind,10))+' indirimli fiyatlar',W-M,250)}}
-function flrAlt(c,flrW,flrH,M,i,n,qr,mAd,tarih){const fy=flrH-250;c.strokeStyle=FLR_RENK.altin;c.lineWidth=2;c.beginPath();c.moveTo(M,fy);c.lineTo(flrW-M-(qr?190:0),fy);c.stroke();
-    c.textAlign='left';c.fillStyle=FLR_RENK.ink;c.font=`700 28px ${SE_SANS}`;c.fillText(mAd,M,fy+46);
-    c.font=`500 24px ${SE_SANS}`;c.fillStyle=FLR_RENK.gri;const il=[SET().phone?'Tel: '+SET().phone:'',SET().ig?'Instagram @'+String(SET().ig).replace(/^@/,''):''].filter(Boolean).join('   ·   ');
-    if(il)c.fillText(il,M,fy+84);if(SET().address)c.fillText(flrKisalt(c,String(SET().address),flrW-2*M-(qr?220:0)),M,fy+118);
-    const notlar=[FLR.kdv?'Fiyatlarımıza KDV dahildir.':'','Fiyatlar '+tarih+' tarihlidir; stok ve fiyat değişebilir.'].filter(Boolean).join(' ');c.font=`500 21px ${SE_SANS}`;c.fillText(flrKisalt(c,notlar,flrW-2*M-(qr?220:0)-160),M,fy+152);
-    c.textAlign='right';c.fillText('Sayfa '+(i+1)+' / '+n,flrW-M-(qr?200:0),fy+152);
-    if(qr){c.fillStyle='#fff';c.fillRect(flrW-M-170,fy+4,170,170);c.drawImage(qr,flrW-M-162,fy+12,154,154)}}
+function flrAlt(c,flrW,flrH,M,i,n,qrs,mAd,tarih){qrs=(qrs||[]).filter(q=>q&&q.cv);const fy=flrH-250,q=flrW<1100?124:150,QW=qrs.length?qrs.length*(q+26)+10:0;
+    c.strokeStyle=FLR_RENK.altin;c.lineWidth=2;c.beginPath();c.moveTo(M,fy);c.lineTo(flrW-M-QW,fy);c.stroke();
+    c.textAlign='left';c.fillStyle=FLR_RENK.ink;c.font=`700 28px ${SE_SANS}`;c.fillText(flrKisalt(c,mAd,flrW-2*M-QW),M,fy+46);
+    c.font=`500 24px ${SE_SANS}`;c.fillStyle=FLR_RENK.gri;const ig=String(FLR.igAd||SET().ig||'').trim().replace(/^@/,''),il=[SET().phone?'Tel: '+SET().phone:'',ig?'Instagram @'+ig:''].filter(Boolean).join('   ·   ');
+    if(il)c.fillText(flrKisalt(c,il,flrW-2*M-QW),M,fy+84);if(SET().address)c.fillText(flrKisalt(c,String(SET().address),flrW-2*M-QW),M,fy+118);
+    const notlar=[FLR.kdv?'Fiyatlarımıza KDV dahildir.':'','Fiyatlar '+tarih+' tarihlidir; stok ve fiyat değişebilir.'].filter(Boolean).join(' ');c.font=`500 21px ${SE_SANS}`;c.fillText(flrKisalt(c,notlar,flrW-2*M-QW-150),M,fy+152);
+    c.textAlign='right';c.fillText('Sayfa '+(i+1)+' / '+n,flrW-M-QW,fy+152);
+    qrs.forEach((o,j)=>{const x0=flrW-M-(qrs.length-j)*(q+26)+26;c.fillStyle='#fff';c.fillRect(x0-8,fy-4,q+16,q+16);c.drawImage(o.cv,x0,fy+4,q,q);
+      if(o.et){c.fillStyle=FLR_RENK.ink;c.textAlign='center';let f=18;c.font=`700 ${f}px ${SE_SANS}`;while(f>12&&c.measureText(o.et).width>q+20){f--;c.font=`700 ${f}px ${SE_SANS}`}c.fillText(o.et,x0+q/2,fy+q+36)}})}
 /* Tüm sayfaları tuvale çizer. Dönen: canvas dizisi (A4, 200 dpi). */
 async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const SUT=!!flrBoy().sutun;const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),bLogo=await flrBaslikLogo(),C=FLR_RENK;
   const logolar=new Map();for(const p of ps){const m=String(p.marka||'').trim();if(m&&!logolar.has(m))logolar.set(m,await seLogo(m))}
   const foto=new Map();if(FLR.foto)for(const p of ps){const s=photo(p.id);if(s)foto.set(p.id,await flrResim(s))}
-  let qr=null;if(String(FLR.qr||'').trim()){try{qr=await qrCanvas(String(FLR.qr).trim(),260)}catch(e){}}
+  const qr=[],qrEkle=async(u,et)=>{try{const c=await qrCanvas(u,300);if(c)qr.push({cv:c,et})}catch(e){}};
+  if(FLR.kayitQr&&SET().kayitQr)await qrEkle(SET().kayitQr,'Müşteri kaydı');
+  {const ig=String(FLR.igAd||SET().ig||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(FLR.igQr&&ig)await qrEkle('https://instagram.com/'+ig,'Instagram');}
+  if(String(FLR.qr||'').trim())await qrEkle(String(FLR.qr).trim(),'');
   const dar=flrW<1100,M=dar?70:96,LW=dar?160:236,FW=dar?210:250,ind=(parseInt(FLR.ind,10)||0)>0;let RH=FLR.foto?(dar?150:168):(dar?124:136);const fotoSiz=dar&&FLR.foto&&ts.length>1;if(fotoSiz)RH=124;const FOTO=FLR.foto&&!fotoSiz,tarih=new Date().toLocaleDateString('tr-TR');
   const sayfalar=[];let cv,x,y;
   const yeni=()=>{cv=document.createElement('canvas');cv.width=flrW;cv.height=flrH;x=cv.getContext('2d');x.textBaseline='alphabetic';
@@ -158,7 +163,10 @@ V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat lis
     <label class="field"><span>Kampanya indirimi % (yalnızca listede gösterilir)</span><input id="flrInd" type="number" inputmode="numeric" min="0" max="90" step="1" value="${parseInt(FLR.ind,10)||0}"></label>
     ${chk('flrYuv',FLR.yuv,'İndirimli fiyatı tam liraya yuvarla')}
     ${chk('flrFoto',FLR.foto,'Ürün fotoğrafı')}${chk('flrBc',FLR.bc,'Barkod numarası')}${chk('flrGrup',FLR.grup,'Markaya göre grupla')}${chk('flrKdv',FLR.kdv,'“Fiyatlarımıza KDV dahildir” notu')}
-    <label class="field"><span>QR kod bağlantısı (isteğe bağlı: site, WhatsApp, Instagram)</span><input id="flrQr" value="${esc(FLR.qr)}" placeholder="https://…" inputmode="url"></label>
+    ${chk('flrKayitQr',FLR.kayitQr,'Müşteri kayıt QR’ı (kalıcı)'+(SET().kayitQr?'':' — önce <a href="#musteriler">Müşteriler</a> ekranında oluşturun'))}
+    ${chk('flrIgQr',FLR.igQr,'Instagram QR’ı')}
+    <label class="field"><span>Instagram kullanıcı adı</span><input id="flrIg" value="${esc(FLR.igAd||SET().ig||'')}" placeholder="ör. magazaadi" autocapitalize="off" spellcheck="false"></label>
+    <label class="field"><span>Ek QR bağlantısı (isteğe bağlı: site, WhatsApp)</span><input id="flrQr" value="${esc(FLR.qr)}" placeholder="https://…" inputmode="url"></label>
    </div></div>
   <div class="row" style="margin:8px 0"><div style="width:120px;height:56px;display:flex;align-items:center;justify-content:center;background:#f4efe6;border-radius:8px;flex:none">${bl?`<img src="${esc(bl)}" alt="Sayfa başı logosu" style="max-width:110px;max-height:48px">`:`<b style="font-family:Georgia,serif;letter-spacing:.12em">${esc(flrMagazaAdi())}</b>`}</div>
    <div class="m"><div class="t">Sayfa başı logosu</div><div class="d">Her sayfanın başında hep bu çıkar. Yüklenmezse “${esc(flrMagazaAdi())}” yazısı basılır.</div></div>
@@ -171,7 +179,7 @@ V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat lis
   <div class="acts" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn p" data-a="flrYaz">🖨 Yazdır</button><button type="button" class="btn" data-a="flrPdf">PDF indir</button>${navigator.share?'<button type="button" class="btn" data-a="flrPaylas">Paylaş</button>':''}<button type="button" class="btn s" data-a="flrKayitEkle">Bu ayarları kaydet</button><button type="button" class="btn s" data-a="flrSifirla">Sıfırla</button></div>
   <h3 style="margin-top:16px">Önizleme (ilk sayfa)</h3><div id="flrOn"><p class="muted">Hazırlanıyor…</p></div></div>`};
 const r72=render;render=function(...a){const s=r72.apply(this,a);setTimeout(()=>{const k=$('#flrQ');if(!k||k.dataset.b)return;k.dataset.b=1;
-  const txt={flrQ:'q',flrBaslik:'baslik',flrAlt:'alt',flrQr:'qr',flrInd:'ind'},sel={flrKat:'kat',flrMarka:'marka',flrSira:'sira',flrBoy:'boy'},cb={flrStok:'stok',flrYuv:'yuv',flrFoto:'foto',flrBc:'bc',flrGrup:'grup',flrKdv:'kdv'};
+  const txt={flrQ:'q',flrBaslik:'baslik',flrAlt:'alt',flrQr:'qr',flrInd:'ind',flrIg:'igAd'},sel={flrKat:'kat',flrMarka:'marka',flrSira:'sira',flrBoy:'boy'},cb={flrKayitQr:'kayitQr',flrIgQr:'igQr',flrStok:'stok',flrYuv:'yuv',flrFoto:'foto',flrBc:'bc',flrGrup:'grup',flrKdv:'kdv'};
   for(const [id,f] of Object.entries(txt))$('#'+id)?.addEventListener('input',e=>{FLR[f]=f==='ind'?Math.max(0,Math.min(90,parseInt(e.target.value,10)||0)):e.target.value;flrTetik()});
   for(const [id,f] of Object.entries(sel))$('#'+id)?.addEventListener('change',e=>{FLR[f]=e.target.value;flrTetik()});
   for(const [id,f] of Object.entries(cb))$('#'+id)?.addEventListener('change',e=>{FLR[f]=e.target.checked;flrTetik()});
