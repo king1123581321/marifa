@@ -194,7 +194,7 @@ A.flrBLogo=()=>{if(ADMIN)$('#flrBIn')?.click()};
 A.flrBLogoSil=async()=>{if(!ADMIN)return;if(!await ask('Sayfa başı logosu kaldırılsın mı? Yerine mağaza adı yazılır.','Kaldır',1))return;await del('media','baslik-logo');audit('Sayfa başı logosu kaldırıldı','');render()};
 A.flrMLogo=()=>{if(ADMIN)$('#flrMIn')?.click()};
 A.flrMLogoSil=async()=>{if(!ADMIN)return;if(!await ask('Markasız ürünlerin logosu kaldırılsın mı? Yerine mağaza adı yazılır.','Kaldır',1))return;await del('media','magaza-logo');audit('Mağaza logosu kaldırıldı','');render()};
-A.flrKayitEkle=()=>{sheet('Liste ayarlarını kaydet',`<label class="field"><span>Ad</span><input name="ad" required maxlength="40" value="${esc(flrBaslik())}"></label><p class="muted">Bu cihazda saklanır; sonra tek dokunuşla aynı listeyi alırsınız.</p>`,'Kaydet',f=>{const ad=String(f.ad||'').trim().slice(0,40);if(!ad)return false;const o=flrKayitlar();o[ad]={...FLR};flrKayitYaz(o);toast('Kaydedildi');setTimeout(render,0)})};
+A.flrKayitEkle=()=>{sheet('Liste ayarlarını kaydet',`<label class="field"><span>Ad</span><input name="ad" required maxlength="40" value="${esc(flrBaslik())}"></label><p class="muted">Bu cihazda saklanır; sonra tek dokunuşla aynı listeyi alırsınız.</p>`,'Kaydet',f=>{const ad=String(f.ad||'').trim().slice(0,40);if(!ad)return false;const o=flrKayitlar();o[ad]={...FLR};flrKayitYaz(o);toast('Kaydedildi');setTimeout(render,0);return true})};
 A.flrKayitSil=async()=>{const v=$('#flrKayit')?.value;if(!v)return toast('Önce kayıtlı listeyi seçin.',1);if(!await ask(v+' silinsin mi?','Sil',1))return;const o=flrKayitlar();delete o[v];flrKayitYaz(o);render()};
 A.flrSifirla=()=>{FLR={...FLR_VARS};flrKaydet();render()};
 /* Modül 68'deki fiyat listesi penceresine ve Marka logoları ekranına bağlantı */
