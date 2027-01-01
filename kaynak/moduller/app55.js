@@ -16,6 +16,7 @@ let flrW=1654,flrH=2339;
 /* Kâğıt: t=tasarım boyutu (px, yazılar aynı büyüklükte kalır), mm=basılan kâğıt; iki=A4 yatay kâğıda iki A5 (k: aynı sayfadan iki kopya) */
 const FLR_BOY={a4:{ad:'A4 dikey',t:[1654,2339],mm:[210,297]},a4y:{ad:'A4 yatay',t:[2339,1654],mm:[297,210]},a5:{ad:'A5 dikey (A4’ün yarısı)',t:[1300,1838],mm:[148,210]},
   a4x2:{ad:'A4’e 2 A5 (ikiye bölünmüş, sıradaki sayfalar)',t:[1300,1838],mm:[297,210],iki:1},a4x2k:{ad:'A4’e 2 A5 (aynı sayfadan 2 kopya)',t:[1300,1838],mm:[297,210],iki:1,k:1},
+  a4d2:{ad:'A4 dikey, boyuna ikiye (2 uzun sütun, sıradaki sayfalar)',t:[900,2546],mm:[210,297],iki:1},a4d2k:{ad:'A4 dikey, boyuna ikiye (aynı listeden 2 kopya)',t:[900,2546],mm:[210,297],iki:1,k:1},
   a3:{ad:'A3 dikey (vitrin/duvar)',t:[2339,3307],mm:[297,420]}};
 const flrBoy=()=>FLR_BOY[FLR.boy]||FLR_BOY.a4;
 /* tasarım sayfalarını basılacak kâğıtlara dizer: [{cv,w,h}] (mm) */
@@ -54,19 +55,23 @@ async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const ts=flrTurler(),mAd=flrMag
   const logolar=new Map();for(const p of ps){const m=String(p.marka||'').trim();if(m&&!logolar.has(m))logolar.set(m,await seLogo(m))}
   const foto=new Map();if(FLR.foto)for(const p of ps){const s=photo(p.id);if(s)foto.set(p.id,await flrResim(s))}
   let qr=null;if(String(FLR.qr||'').trim()){try{qr=await qrCanvas(String(FLR.qr).trim(),260)}catch(e){}}
-  const M=96,RH=FLR.foto?168:136,LW=236,FW=250,tarih=new Date().toLocaleDateString('tr-TR');
+  const dar=flrW<1100,M=dar?70:96,LW=dar?160:236,FW=dar?210:250,ind=(parseInt(FLR.ind,10)||0)>0;let RH=FLR.foto?(dar?150:168):(dar?124:136);const fotoSiz=dar&&FLR.foto&&ts.length>1;if(fotoSiz)RH=124;const FOTO=FLR.foto&&!fotoSiz,tarih=new Date().toLocaleDateString('tr-TR');
   const sayfalar=[];let cv,x,y;
   const yeni=()=>{cv=document.createElement('canvas');cv.width=flrW;cv.height=flrH;x=cv.getContext('2d');x.textBaseline='alphabetic';
     x.fillStyle=C.zemin;x.fillRect(0,0,flrW,flrH);x.strokeStyle=C.altin;x.lineWidth=4;x.strokeRect(40,40,flrW-80,flrH-80);x.lineWidth=1.5;x.strokeRect(54,54,flrW-108,flrH-108);
-    const ilk=!sayfalar.length,hh=ilk?300:170;
+    const ilk=!sayfalar.length,hh=dar?(ilk?(ind?410:370):250):(ilk?300:170);
     // başlık bandı
-    if(bLogo)flrSigdir(x,bLogo,M,82,ilk?380:260,ilk?150:90);else{flrYaziLogo(x,mAd,M,ilk?92:82,ilk?380:260,ilk?110:90);if(ilk){x.strokeStyle=C.altin;x.lineWidth=2;x.beginPath();x.moveTo(M+40,208);x.lineTo(M+340,208);x.stroke();x.fillStyle=C.gri;x.font=`600 20px ${SE_SANS}`;x.textBaseline='middle';flrAralikli(x,'EV TEKSTİLİ · ZÜCCACİYE',M+190,232,3);x.textBaseline='alphabetic'}}
+    if(dar){const lw=flrW-2*M-80,lx=M+40;if(bLogo)flrSigdir(x,bLogo,lx,76,lw,ilk?110:80);else{flrYaziLogo(x,mAd,lx,ilk?80:76,lw,ilk?100:80);if(ilk){x.fillStyle=C.gri;x.font=`600 18px ${SE_SANS}`;x.textBaseline='middle';flrAralikli(x,'EV TEKSTİLİ · ZÜCCACİYE',flrW/2,196,3);x.textBaseline='alphabetic'}}
+      x.fillStyle=C.ink;x.textAlign='center';x.font=`700 ${ilk?52:38}px ${SE_SERIF}`;const ty=ilk?280:192;x.fillText(flrKisalt(x,flrBaslik(),flrW-2*M),flrW/2,ty);
+      x.font=`500 24px ${SE_SANS}`;x.fillStyle=C.gri;x.fillText(flrKisalt(x,[String(FLR.alt||'').trim(),tarih].filter(Boolean).join(' · '),flrW-2*M),flrW/2,ty+40);
+      if(ilk&&ind){x.fillStyle=C.vurgu;x.font=`800 28px ${SE_SANS}`;x.fillText(flrKisalt(x,'Kampanya: %'+parseInt(FLR.ind,10)+' indirim',flrW-2*M),flrW/2,ty+82)}}
+    else{if(bLogo)flrSigdir(x,bLogo,M,82,ilk?380:260,ilk?150:90);else{flrYaziLogo(x,mAd,M,ilk?92:82,ilk?380:260,ilk?110:90);if(ilk){x.strokeStyle=C.altin;x.lineWidth=2;x.beginPath();x.moveTo(M+40,208);x.lineTo(M+340,208);x.stroke();x.fillStyle=C.gri;x.font=`600 20px ${SE_SANS}`;x.textBaseline='middle';flrAralikli(x,'EV TEKSTİLİ · ZÜCCACİYE',M+190,232,3);x.textBaseline='alphabetic'}}
     x.fillStyle=C.ink;x.textAlign='right';x.font=`700 ${ilk?64:44}px ${SE_SERIF}`;x.fillText(flrKisalt(x,flrBaslik(),flrW-2*M-420),flrW-M,ilk?150:125);
     x.font=`500 28px ${SE_SANS}`;x.fillStyle=C.gri;const alt=[String(FLR.alt||'').trim(),tarih].filter(Boolean).join(' · ');x.fillText(flrKisalt(x,alt,flrW-2*M-420),flrW-M,ilk?200:165);
-    if(ilk&&(parseInt(FLR.ind,10)||0)>0){x.fillStyle=C.vurgu;x.font=`800 34px ${SE_SANS}`;x.fillText('Kampanya: %'+(parseInt(FLR.ind,10))+' indirimli fiyatlar',flrW-M,250)}
+    if(ilk&&(parseInt(FLR.ind,10)||0)>0){x.fillStyle=C.vurgu;x.font=`800 34px ${SE_SANS}`;x.fillText('Kampanya: %'+(parseInt(FLR.ind,10))+' indirimli fiyatlar',flrW-M,250)}}
     x.strokeStyle=C.altin;x.lineWidth=3;x.beginPath();x.moveTo(M,hh);x.lineTo(flrW-M,hh);x.stroke();
     // sütun başlıkları
-    y=hh+24;x.font=`700 24px ${SE_SANS}`;x.fillStyle=C.gri;x.textAlign='left';x.fillText('MARKA',M+10,y+26);x.fillText('ÜRÜN',M+LW+(FLR.foto?RH-10:0)+24,y+26);
+    y=hh+24;x.font=`700 24px ${SE_SANS}`;x.fillStyle=C.gri;x.textAlign='left';x.fillText('MARKA',M+10,y+26);x.fillText('ÜRÜN',M+LW+(FOTO?RH-10:0)+24,y+26);
     x.textAlign='center';ts.forEach(([,t],i)=>x.fillText(t.replace(' fiyatı','').toLocaleUpperCase('tr'),flrW-M-FW/2-(ts.length-1-i)*FW,y+26));
     y+=46;sayfalar.push(cv)};
   const altSinir=flrH-270;yeni();let grup=null,sira=0;
@@ -79,8 +84,8 @@ async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const ts=flrTurler(),mAd=flrMag
     const lg=m?logolar.get(m):null,lx=M+14,ly=y+14,lw=LW-28,lh=RH-38;
     if(lg)flrSigdir(x,lg,lx,ly,lw,lh);else if(mLogo)flrSigdir(x,mLogo,lx,ly,lw,lh);else if(m)flrYaziLogo(x,m,lx,ly,lw,lh,C.gri);else flrYaziLogo(x,mAd,lx,ly,lw,lh);
     x.strokeStyle=C.cizgi;x.beginPath();x.moveTo(M+LW,y+12);x.lineTo(M+LW,y+RH-22);x.stroke();
-    let tx=M+LW+24;const fo=FLR.foto&&foto.get(p.id);
-    if(FLR.foto){const s=RH-34;if(fo){x.save();x.beginPath();x.rect(tx,y+12,s,s);x.clip();const o=Math.max(s/fo.width,s/fo.height);x.drawImage(fo,tx+(s-fo.width*o)/2,y+12+(s-fo.height*o)/2,fo.width*o,fo.height*o);x.restore()}else{x.fillStyle='#EFE8DA';x.fillRect(tx,y+12,s,s)}tx+=s+20}
+    let tx=M+LW+24;const fo=FOTO&&foto.get(p.id);
+    if(FOTO){const s=RH-34;if(fo){x.save();x.beginPath();x.rect(tx,y+12,s,s);x.clip();const o=Math.max(s/fo.width,s/fo.height);x.drawImage(fo,tx+(s-fo.width*o)/2,y+12+(s-fo.height*o)/2,fo.width*o,fo.height*o);x.restore()}else{x.fillStyle='#EFE8DA';x.fillRect(tx,y+12,s,s)}tx+=s+20}
     const genis=flrW-M-ts.length*FW-tx-10;
     const ek=[p.color,p.size,FLR.bc&&p.bc?'Barkod '+p.bc:'',U(p)==='m'?'Metre fiyatı':''].filter(Boolean).join(' · ');
     x.textAlign='left';x.fillStyle=C.ink;x.font=`700 36px ${SE_SANS}`;{let sat=[String(p.name||'')],fs=36;if(x.measureText(sat[0]).width>genis){const r=seIkiSatir(x,p.name,'700',SE_SANS,genis,36);fs=Math.max(26,r.fs);sat=r.sat.slice(0,2)}x.font=`700 ${fs}px ${SE_SANS}`;const lh=Math.round(fs*1.12),ek2=ek?30:0,top=y+(RH-10)/2-((sat.length-1)*lh+ek2)/2+fs*.36;sat.forEach((l,i)=>x.fillText(flrKisalt(x,l,genis),tx,top+i*lh));if(ek){x.font=`500 26px ${SE_SANS}`;x.fillStyle=C.gri;x.fillText(flrKisalt(x,ek,genis),tx,top+(sat.length-1)*lh+38)}}
@@ -88,8 +93,8 @@ async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const ts=flrTurler(),mAd=flrMag
     ts.forEach(([,,alan],i)=>{const k=flFiyat(p,alan),cx=flrW-M-FW/2-(ts.length-1-i)*FW,cy=y+(RH-10)/2;if(k==null){x.fillStyle=C.gri;x.font=`500 30px ${SE_SANS}`;x.textAlign='center';x.fillText('—',cx,cy+10);return}
       const yk=flrIndirim(k),ind=yk!==k;x.textAlign='center';
       if(ind){x.font=`500 26px ${SE_SANS}`;x.fillStyle=C.gri;const e=flrTL(k);x.fillText(e,cx,cy-22);const w=x.measureText(e).width;x.strokeStyle=C.gri;x.lineWidth=2;x.beginPath();x.moveTo(cx-w/2-4,cy-31);x.lineTo(cx+w/2+4,cy-31);x.stroke()}
-      const pw=FW-34,ph=62,py=ind?cy-8:cy-34;x.fillStyle=ind?C.vurgu:'#E7DCC6';x.beginPath();x.roundRect?x.roundRect(cx-pw/2,py,pw,ph,31):x.rect(cx-pw/2,py,pw,ph);x.fill();
-      x.fillStyle=ind?'#fff':C.ink;let fs=42;x.font=`800 ${fs}px ${SE_SERIF}`;const t=flrTL(yk)+(U(p)==='m'?'/m':'');while(fs>22&&x.measureText(t).width>pw-20){fs-=2;x.font=`800 ${fs}px ${SE_SERIF}`}x.fillText(t,cx,py+ph/2+fs*.35)});
+      const pw=FW-34,ph=dar?56:62,py=ind?cy-8:cy-34;x.fillStyle=ind?C.vurgu:'#E7DCC6';x.beginPath();x.roundRect?x.roundRect(cx-pw/2,py,pw,ph,31):x.rect(cx-pw/2,py,pw,ph);x.fill();
+      x.fillStyle=ind?'#fff':C.ink;let fs=dar?38:42;x.font=`800 ${fs}px ${SE_SERIF}`;const t=flrTL(yk)+(U(p)==='m'?'/m':'');while(fs>22&&x.measureText(t).width>pw-20){fs-=2;x.font=`800 ${fs}px ${SE_SERIF}`}x.fillText(t,cx,py+ph/2+fs*.35)});
     y+=RH}
   // alt bilgi her sayfada
   const n=sayfalar.length;sayfalar.forEach((s,i)=>{const c=s.getContext('2d'),fy=flrH-250;c.strokeStyle=FLR_RENK.altin;c.lineWidth=2;c.beginPath();c.moveTo(M,fy);c.lineTo(flrW-M-(qr?190:0),fy);c.stroke();
