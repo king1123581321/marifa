@@ -8465,9 +8465,9 @@ V.yeniurunler=()=>{const f=UI.yu,l=yuListe(),c=calc(),sec=yuSecili(l),ks=new Set
   const sat=({p})=>{const e=yuEksik(p),fo=photo(p.id),st=c.st[p.id]??0,ck=ADMIN&&S.costs&&S.costs[p.id]&&S.costs[p.id].costK;
     return `<div class="row"><input type="checkbox" data-yu="${esc(p.id)}" ${ks.has(p.id)?'checked':''} aria-label="Seç">
      <div style="width:48px;height:48px;border-radius:8px;overflow:hidden;background:#efe8da;flex:none">${fo?`<img src="${esc(fo)}" alt="" style="width:100%;height:100%;object-fit:cover">`:''}</div>
-     <a class="m" href="#urunler" data-a="yuAc" data-id="${esc(p.id)}" style="text-decoration:none;color:inherit"><div class="t">${esc(p.name)}</div>
-      <div class="d">${esc([p.color,p.size,p.cat||'',p.marka||'',p.bc||''].filter(Boolean).join(' · '))}${e.length?` · <span style="color:#b3261e">eksik: ${e.join(', ')}</span>`:''}</div></a>
-     <div style="text-align:right;flex:none"><div class="t">${p.priceK>0?TL(p.priceK)+(U(p)==='m'?'/m':''):'<span style="color:#b3261e">Fiyat yok</span>'}</div><div class="d">Stok ${U(p)==='m'?(st/100).toLocaleString('tr-TR')+' m':st}${ck?' · Mal. '+TL(ck):''}</div></div></div>`};
+     <button type="button" class="m" data-a="prod" data-id="${esc(p.id)}" style="background:none;border:0;padding:0;font:inherit;text-align:left;color:inherit;cursor:pointer"><div class="t">${esc(p.name)}</div>
+      <div class="d">${esc([p.color,p.size,p.cat||'',p.marka||'',p.bc||''].filter(Boolean).join(' · '))}${e.length?` · <span style="color:#b3261e">eksik: ${e.join(', ')}</span>`:''}</div></button>
+     <div style="text-align:right;flex:none"><div class="t">${p.priceK>0?TL(p.priceK)+(U(p)==='m'?'/m':''):'<span style="color:#b3261e">Fiyat yok</span>'}</div><div class="d">Stok ${U(p)==='m'?(st/100).toLocaleString('tr-TR')+' m':st}${ck?' · Mal. '+TL(ck):''}</div><button type="button" class="btn s" data-a="prod" data-id="${esc(p.id)}" aria-label="${esc(p.name)} ürününü düzenle" style="margin-top:6px">✏️ Düzenle</button></div></div>`};
   return `<div class="card"><h2>Yeni eklenen ürünler</h2>
    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${don.map(([k,t])=>`<button type="button" class="chip${f.don===k?' on':''}" data-a="yuDon" data-v="${k}" aria-pressed="${f.don===k}">${t}</button>`).join('')}</div>
    ${f.don==='ara'?`<div class="bar" style="gap:8px;flex-wrap:wrap"><label class="field" style="flex:1"><span>Başlangıç</span><input type="date" id="yuBas" value="${esc(f.bas)}"></label><label class="field" style="flex:1"><span>Bitiş</span><input type="date" id="yuBit" value="${esc(f.bit)}"></label></div>`:''}
@@ -8489,7 +8489,6 @@ const r76=render;render=function(...a){const s=r76.apply(this,a);setTimeout(()=>
   $('#yuHepsi')?.addEventListener('change',e=>{YU_HEPSI=e.target.checked;YU_SEC=new Set();render()});
   document.querySelectorAll('[data-yu]').forEach(i=>i.addEventListener('change',()=>{const id=i.dataset.yu;if(YU_SEC.has(id))YU_SEC.delete(id);else YU_SEC.add(id);const n=$('#yuSay');if(n)n.textContent=yuSecili(yuListe()).length+' seçili'}))},0);return s};
 A.yuDon=b=>{UI.yu.don=b.dataset.v;YU_SEC=new Set();YU_HEPSI=true;render()};
-A.yuAc=b=>{UI.q=S.products[b.dataset.id]?.bc||S.products[b.dataset.id]?.name||'';location.hash='#urunler'};
 const yuSec=()=>{const s=yuSecili(yuListe());if(!s.length)toast('Önce ürün seçin.',1);return s};
 A.yuEtiket=()=>{if(typeof SE_IZIN==='function'&&!SE_IZIN())return;const s=yuSec();if(!s.length)return;const a=esAl();esYaz([...a,...s]);toast(s.length+' ürün etiket sepetine eklendi');if(a.length+s.length>=6)esAc()};
 A.yuListe=()=>{const s=yuSec();if(!s.length)return;FLR={...FLR_VARS,...FLR,ids:s,q:'',kat:'',marka:'',stok:false,baslik:FLR.baslik||'Yeni Ürünler'};flrKaydet();location.hash='#renkliliste'};
@@ -8507,6 +8506,27 @@ const yuRl=V.renkliliste;V.renkliliste=()=>{const h=yuRl();if(!(Array.isArray(FL
 A.yuIdsTemizle=()=>{delete FLR.ids;flrKaydet();render()};
 /* Ürünler ekranına kısayol */
 const yuU=V.urunler;V.urunler=()=>{const h=yuU();const n=vals('products').filter(p=>{const t=yuZaman(p);return t&&Date.now()-t<7*864e5}).length;return h.replace('<div class="bar">',`<div class="bar"><a class="btn" href="#yeniurunler">🆕 Yeni eklenenler${n?' ('+n+')':''}</a>`)};
+
+/* ================= Modül 77 — Yeni eklenenler: ürünleri tek tek düzenleme =================
+   - Yeni eklenenler satırında "✏️ Düzenle"; satıra basınca da ürünün düzenleme penceresi açılır, ekrandan çıkılmaz (app59 satırı, A.prod).
+   - Ürün formunda Kategori: kullanılan bütün kategoriler listelenir; ürünün kendi kategorisi listede yoksa da korunur
+     (eskiden "Havlu" gibi sonradan atanan kategori, kaydedince listedeki ilk kategoriye dönüyordu). Yönetici yeni kategori yazabilir.
+   - Ürün formunda Marka alanı (yalnızca sahip/yönetici; toplu marka atama ile aynı yetki). Ürünle tek yazımda kaydedilir + audit. */
+const DZ_YENI='__yeni';let DZ=null;
+const dzDeger=a=>[...new Set(vals('products').map(p=>String(p[a]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+const ps77=prodSheet;prodSheet=function(id,...r){const x=ps77.call(this,id,...r);try{const sel=$('#shB select[name=cat]');if(!sel||sel.dataset.dz)return x;sel.dataset.dz='1';
+  const p=id&&S.products[id]||null,su=p?String(p.cat||'').trim()||'Diğer':sel.value,hep=[...new Set([...CATS,...dzDeger('cat'),su])];
+  sel.innerHTML=hep.map(k=>`<option value="${esc(k)}" ${k===su?'selected':''}>${esc(k)}</option>`).join('')+(ADMIN?`<option value="${DZ_YENI}">➕ Yeni kategori yaz…</option>`:'');
+  sel.addEventListener('change',()=>{if(sel.value!==DZ_YENI)return;const i=document.createElement('input');i.name='cat';i.required=true;i.maxLength=40;i.placeholder='Kategori adı';i.autocomplete='off';sel.replaceWith(i);i.focus()});
+  const fo=$('#shB [data-a=prodPhoto]')?.closest('.row'),tm=$('#pf_temel');if(fo&&tm&&fo.parentElement!==tm)tm.prepend(fo);/* fotoğraf düğmesi ilk sekmede */
+  if(!ADMIN)return x;
+  sel.closest('label').insertAdjacentHTML('afterend',`<label class="field"><span>Marka</span><input name="marka" maxlength="40" autocomplete="off" list="dzMarka" value="${esc(p&&p.marka||'')}"></label><datalist id="dzMarka">${dzDeger('marka').map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
+  const kay=onSub;if(!kay)return x;
+  onSub=async f=>{f.cat=String(f.cat||'').trim().slice(0,40);if(!f.cat)return toast('Kategori adını yazın.',1);
+    const yeni=String(f.marka||'').trim().slice(0,40),eski=String(id&&S.products[id]&&S.products[id].marka||'').trim();DZ={id:id||null,marka:yeni};
+    try{const s=await kay(f);if(s===true&&id&&yeni!==eski)audit('Ürün markası değişti',f.name+': '+(eski||'—')+' → '+(yeni||'—'),id);return s}finally{DZ=null}};
+  }catch(e){console.warn('MARİFA ürün formu',e)}return x};
+const dzPut=put;put=async function(col,id,d,...r){if(DZ&&col==='products'&&d&&(DZ.id?DZ.id===id:!S.products[id])){d={...d};if(DZ.marka)d.marka=DZ.marka;else delete d.marka}return dzPut.call(this,col,id,d,...r)};
 
 
 

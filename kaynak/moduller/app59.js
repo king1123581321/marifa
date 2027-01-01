@@ -27,9 +27,9 @@ V.yeniurunler=()=>{const f=UI.yu,l=yuListe(),c=calc(),sec=yuSecili(l),ks=new Set
   const sat=({p})=>{const e=yuEksik(p),fo=photo(p.id),st=c.st[p.id]??0,ck=ADMIN&&S.costs&&S.costs[p.id]&&S.costs[p.id].costK;
     return `<div class="row"><input type="checkbox" data-yu="${esc(p.id)}" ${ks.has(p.id)?'checked':''} aria-label="Seç">
      <div style="width:48px;height:48px;border-radius:8px;overflow:hidden;background:#efe8da;flex:none">${fo?`<img src="${esc(fo)}" alt="" style="width:100%;height:100%;object-fit:cover">`:''}</div>
-     <a class="m" href="#urunler" data-a="yuAc" data-id="${esc(p.id)}" style="text-decoration:none;color:inherit"><div class="t">${esc(p.name)}</div>
-      <div class="d">${esc([p.color,p.size,p.cat||'',p.marka||'',p.bc||''].filter(Boolean).join(' · '))}${e.length?` · <span style="color:#b3261e">eksik: ${e.join(', ')}</span>`:''}</div></a>
-     <div style="text-align:right;flex:none"><div class="t">${p.priceK>0?TL(p.priceK)+(U(p)==='m'?'/m':''):'<span style="color:#b3261e">Fiyat yok</span>'}</div><div class="d">Stok ${U(p)==='m'?(st/100).toLocaleString('tr-TR')+' m':st}${ck?' · Mal. '+TL(ck):''}</div></div></div>`};
+     <button type="button" class="m" data-a="prod" data-id="${esc(p.id)}" style="background:none;border:0;padding:0;font:inherit;text-align:left;color:inherit;cursor:pointer"><div class="t">${esc(p.name)}</div>
+      <div class="d">${esc([p.color,p.size,p.cat||'',p.marka||'',p.bc||''].filter(Boolean).join(' · '))}${e.length?` · <span style="color:#b3261e">eksik: ${e.join(', ')}</span>`:''}</div></button>
+     <div style="text-align:right;flex:none"><div class="t">${p.priceK>0?TL(p.priceK)+(U(p)==='m'?'/m':''):'<span style="color:#b3261e">Fiyat yok</span>'}</div><div class="d">Stok ${U(p)==='m'?(st/100).toLocaleString('tr-TR')+' m':st}${ck?' · Mal. '+TL(ck):''}</div><button type="button" class="btn s" data-a="prod" data-id="${esc(p.id)}" aria-label="${esc(p.name)} ürününü düzenle" style="margin-top:6px">✏️ Düzenle</button></div></div>`};
   return `<div class="card"><h2>Yeni eklenen ürünler</h2>
    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${don.map(([k,t])=>`<button type="button" class="chip${f.don===k?' on':''}" data-a="yuDon" data-v="${k}" aria-pressed="${f.don===k}">${t}</button>`).join('')}</div>
    ${f.don==='ara'?`<div class="bar" style="gap:8px;flex-wrap:wrap"><label class="field" style="flex:1"><span>Başlangıç</span><input type="date" id="yuBas" value="${esc(f.bas)}"></label><label class="field" style="flex:1"><span>Bitiş</span><input type="date" id="yuBit" value="${esc(f.bit)}"></label></div>`:''}
@@ -51,7 +51,6 @@ const r76=render;render=function(...a){const s=r76.apply(this,a);setTimeout(()=>
   $('#yuHepsi')?.addEventListener('change',e=>{YU_HEPSI=e.target.checked;YU_SEC=new Set();render()});
   document.querySelectorAll('[data-yu]').forEach(i=>i.addEventListener('change',()=>{const id=i.dataset.yu;if(YU_SEC.has(id))YU_SEC.delete(id);else YU_SEC.add(id);const n=$('#yuSay');if(n)n.textContent=yuSecili(yuListe()).length+' seçili'}))},0);return s};
 A.yuDon=b=>{UI.yu.don=b.dataset.v;YU_SEC=new Set();YU_HEPSI=true;render()};
-A.yuAc=b=>{UI.q=S.products[b.dataset.id]?.bc||S.products[b.dataset.id]?.name||'';location.hash='#urunler'};
 const yuSec=()=>{const s=yuSecili(yuListe());if(!s.length)toast('Önce ürün seçin.',1);return s};
 A.yuEtiket=()=>{if(typeof SE_IZIN==='function'&&!SE_IZIN())return;const s=yuSec();if(!s.length)return;const a=esAl();esYaz([...a,...s]);toast(s.length+' ürün etiket sepetine eklendi');if(a.length+s.length>=6)esAc()};
 A.yuListe=()=>{const s=yuSec();if(!s.length)return;FLR={...FLR_VARS,...FLR,ids:s,q:'',kat:'',marka:'',stok:false,baslik:FLR.baslik||'Yeni Ürünler'};flrKaydet();location.hash='#renkliliste'};
