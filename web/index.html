@@ -8120,9 +8120,20 @@ A.closeSheet=A.closeSheet||(()=>closeSheet());
 R.renkliliste='Renkli fiyat listesi';
 BL_EK.push({r:'renkliliste',t:'Renkli fiyat listesi',d:'A4 renkli, marka logolu fiyat listesi: yazdır, PDF, paylaş'});
 BL_BOLUM.push(['renkliliste','Renkli fiyat listesi','urun',1]);
-const FLR_VARS={q:'',kat:'',marka:'',stok:false,tur:['p'],ind:0,yuv:true,foto:true,bc:false,grup:true,kdv:true,qr:'',baslik:'',alt:'',sira:'ad'};
+const FLR_VARS={boy:'a4',q:'',kat:'',marka:'',stok:false,tur:['p'],ind:0,yuv:true,foto:true,bc:false,grup:true,kdv:true,qr:'',baslik:'',alt:'',sira:'ad'};
 let FLR={...FLR_VARS,...(UI.flr||{})};const flrKaydet=()=>{UI.flr={...FLR}};
-const flrDpi=200,flrW=1654,flrH=2339,flrK=flrDpi/25.4;
+let flrW=1654,flrH=2339;
+/* Kâğıt: t=tasarım boyutu (px, yazılar aynı büyüklükte kalır), mm=basılan kâğıt; iki=A4 yatay kâğıda iki A5 (k: aynı sayfadan iki kopya) */
+const FLR_BOY={a4:{ad:'A4 dikey',t:[1654,2339],mm:[210,297]},a4y:{ad:'A4 yatay',t:[2339,1654],mm:[297,210]},a5:{ad:'A5 dikey (A4’ün yarısı)',t:[1300,1838],mm:[148,210]},
+  a4x2:{ad:'A4’e 2 A5 (ikiye bölünmüş, sıradaki sayfalar)',t:[1300,1838],mm:[297,210],iki:1},a4x2k:{ad:'A4’e 2 A5 (aynı sayfadan 2 kopya)',t:[1300,1838],mm:[297,210],iki:1,k:1},
+  a3:{ad:'A3 dikey (vitrin/duvar)',t:[2339,3307],mm:[297,420]}};
+const flrBoy=()=>FLR_BOY[FLR.boy]||FLR_BOY.a4;
+/* tasarım sayfalarını basılacak kâğıtlara dizer: [{cv,w,h}] (mm) */
+function flrKagit(say){const B=flrBoy();if(!B.iki)return say.map(cv=>({cv,w:B.mm[0],h:B.mm[1]}));
+  const [tw,th]=B.t,out=[],parca=[];if(B.k)say.forEach(c=>parca.push([c,c]));else for(let i=0;i<say.length;i+=2)parca.push([say[i],say[i+1]||null]);
+  for(const [a,b] of parca){const cv=document.createElement('canvas');cv.width=tw*2;cv.height=th;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(a,0,0);if(b)x.drawImage(b,tw,0);
+    x.strokeStyle='#9C8A6E';x.lineWidth=2;x.setLineDash([18,14]);x.beginPath();x.moveTo(tw,0);x.lineTo(tw,th);x.stroke();x.setLineDash([]);out.push({cv,w:B.mm[0],h:B.mm[1]})}
+  return out}
 const FLR_RENK={zemin:'#F7F2E8',kart:'#FFFDF8',cizgi:'#D9CBB0',altin:'#9C8A6E',ink:'#231A14',gri:'#6E6257',vurgu:'#7A1E2B',serit:'#EFE6D4'};
 function flrSozcuk(){return String(FLR.q||'').toLocaleLowerCase('tr').split(/[,\s]+/).map(s=>s.trim()).filter(s=>s.length>1)}
 function flrUrunler(){const c=calc(),sz=flrSozcuk();let ps=vals('products').filter(p=>!p.arsiv&&!p.gizli&&(p.priceK||0)>0);
@@ -8149,7 +8160,7 @@ function flrAralikli(x,t,cx,y,ls){const ch=[...t],w=ch.reduce((s,c)=>s+x.measure
 function flrYaziLogo(x,ad,X,Y,w,h,renk){x.save();x.fillStyle=renk||FLR_RENK.ink;let fs=Math.min(h*.5,60);x.font=`700 ${fs}px ${SE_SERIF}`;const ls=()=>fs*.12;const gen=()=>[...ad].reduce((s,c)=>s+x.measureText(c).width,0)+ls()*(ad.length-1);
   while(fs>14&&gen()>w*.9){fs-=2;x.font=`700 ${fs}px ${SE_SERIF}`}x.textBaseline='middle';flrAralikli(x,ad,X+w/2,Y+h/2,ls());x.restore()}
 /* Tüm sayfaları tuvale çizer. Dönen: canvas dizisi (A4, 200 dpi). */
-async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),bLogo=await flrBaslikLogo(),C=FLR_RENK;
+async function flrCiz(ps){[flrW,flrH]=flrBoy().t;const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),bLogo=await flrBaslikLogo(),C=FLR_RENK;
   const logolar=new Map();for(const p of ps){const m=String(p.marka||'').trim();if(m&&!logolar.has(m))logolar.set(m,await seLogo(m))}
   const foto=new Map();if(FLR.foto)for(const p of ps){const s=photo(p.id);if(s)foto.set(p.id,await flrResim(s))}
   let qr=null;if(String(FLR.qr||'').trim()){try{qr=await qrCanvas(String(FLR.qr).trim(),260)}catch(e){}}
@@ -8182,8 +8193,7 @@ async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await fl
     if(FLR.foto){const s=RH-34;if(fo){x.save();x.beginPath();x.rect(tx,y+12,s,s);x.clip();const o=Math.max(s/fo.width,s/fo.height);x.drawImage(fo,tx+(s-fo.width*o)/2,y+12+(s-fo.height*o)/2,fo.width*o,fo.height*o);x.restore()}else{x.fillStyle='#EFE8DA';x.fillRect(tx,y+12,s,s)}tx+=s+20}
     const genis=flrW-M-ts.length*FW-tx-10;
     const ek=[p.color,p.size,FLR.bc&&p.bc?'Barkod '+p.bc:'',U(p)==='m'?'Metre fiyatı':''].filter(Boolean).join(' · ');
-    x.textAlign='left';x.fillStyle=C.ink;x.font=`700 36px ${SE_SANS}`;x.fillText(flrKisalt(x,p.name,genis),tx,y+(RH-10)/2+(ek?-4:13));
-    if(ek){x.font=`500 26px ${SE_SANS}`;x.fillStyle=C.gri;x.fillText(flrKisalt(x,ek,genis),tx,y+(RH-10)/2+36)}
+    x.textAlign='left';x.fillStyle=C.ink;x.font=`700 36px ${SE_SANS}`;{let sat=[String(p.name||'')],fs=36;if(x.measureText(sat[0]).width>genis){const r=seIkiSatir(x,p.name,'700',SE_SANS,genis,36);fs=Math.max(26,r.fs);sat=r.sat.slice(0,2)}x.font=`700 ${fs}px ${SE_SANS}`;const lh=Math.round(fs*1.12),ek2=ek?30:0,top=y+(RH-10)/2-((sat.length-1)*lh+ek2)/2+fs*.36;sat.forEach((l,i)=>x.fillText(flrKisalt(x,l,genis),tx,top+i*lh));if(ek){x.font=`500 26px ${SE_SANS}`;x.fillStyle=C.gri;x.fillText(flrKisalt(x,ek,genis),tx,top+(sat.length-1)*lh+38)}}
     // fiyatlar
     ts.forEach(([,,alan],i)=>{const k=flFiyat(p,alan),cx=flrW-M-FW/2-(ts.length-1-i)*FW,cy=y+(RH-10)/2;if(k==null){x.fillStyle=C.gri;x.font=`500 30px ${SE_SANS}`;x.textAlign='center';x.fillText('—',cx,cy+10);return}
       const yk=flrIndirim(k),ind=yk!==k;x.textAlign='center';
@@ -8200,21 +8210,22 @@ async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await fl
     c.textAlign='right';c.fillText('Sayfa '+(i+1)+' / '+n,flrW-M-(qr?200:0),fy+152);
     if(qr){c.fillStyle='#fff';c.fillRect(flrW-M-170,fy+4,170,170);c.drawImage(qr,flrW-M-162,fy+12,154,154)}});
   return sayfalar}
-const flrDosya=()=>'FiyatListesi_'+flrBaslik().replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]+/g,'_').replace(/^_|_$/g,'').slice(0,50);
+const flrDosya=()=>'FiyatListesi_'+(FLR.boy&&FLR.boy!=='a4'?FLR.boy.toUpperCase()+'_':'')+flrBaslik().replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]+/g,'_').replace(/^_|_$/g,'').slice(0,50);
 async function flrHazir(){if(!FL_IZIN()){toast('Bu rolde fiyat listesi alınamaz.',1);return null}const ts=flrTurler();if(!ts.length){toast('En az bir fiyat türü seçin.',1);return null}
   const ps=flrUrunler();if(!ps.length){toast('Listelenecek ürün yok.',1);return null}if(ps.length>600){toast('En çok 600 ürün listelenir; süzgeci daraltın.',1);return null}return ps}
-async function flrPdfBlob(say){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
-  say.forEach((c,i)=>{if(i)pdf.addPage('a4');pdf.addImage(c.toDataURL('image/jpeg',.93),'JPEG',0,0,210,297,undefined,'FAST')});return pdf.output('arraybuffer')}
+async function flrPdfBlob(say){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const {jsPDF}=window.jspdf,kg=flrKagit(say),o=k=>k.w>k.h?'l':'p';
+  const pdf=new jsPDF({unit:'mm',format:[kg[0].w,kg[0].h],orientation:o(kg[0]),compress:true});
+  kg.forEach((k,i)=>{if(i)pdf.addPage([k.w,k.h],o(k));pdf.addImage(k.cv.toDataURL('image/jpeg',.93),'JPEG',0,0,k.w,k.h,undefined,'FAST')});return pdf.output('arraybuffer')}
 A.flrYaz=async()=>{const ps=await flrHazir();if(!ps)return;toast('Liste hazırlanıyor…');const say=await flrCiz(ps);
-  if(seDogrudanYazdir())return seYazdirSayfa(say.map(cv=>[{cv,x:0,y:0,w:210,h:297}]),210,297,1);
+  if(seDogrudanYazdir()){const kg=flrKagit(say);return seYazdirSayfa(kg.map(k=>[{cv:k.cv,x:0,y:0,w:k.w,h:k.h}]),kg[0].w,kg[0].h,1)}
   return saveOk(flrDosya()+'.pdf',await flrPdfBlob(say))};
 A.flrPdf=async()=>{const ps=await flrHazir();if(!ps)return;toast('PDF hazırlanıyor…');try{const say=await flrCiz(ps);if(await saveOk(flrDosya()+'.pdf',await flrPdfBlob(say)))toast('PDF kaydedildi')}catch(e){toast('PDF oluşturulamadı.',1)}};
 A.flrPaylas=async()=>{const ps=await flrHazir();if(!ps)return;toast('Hazırlanıyor…');try{const say=await flrCiz(ps),ab=await flrPdfBlob(say),f=new File([ab],flrDosya()+'.pdf',{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:flrBaslik()});else{await saveOk(f.name,ab)}}catch(e){if(!(e&&e.name==='AbortError'))toast('Paylaşılamadı; PDF indir ile deneyin.',1)}};
 let FLR_ON=0;async function flrOnizle(){const k=++FLR_ON,el=$('#flrOn');if(!el)return;const ps=flrUrunler(),n=$('#flrSay');
-  if(n)n.textContent=ps.length+' ürün'+(ps.length?' · yaklaşık '+Math.max(1,Math.ceil(ps.length/(FLR.foto?11:14)))+' sayfa':'');
+  if(n)n.textContent=ps.length+' ürün'+(ps.length?(()=>{const B=flrBoy(),rh=FLR.foto?168:136,per=Math.max(1,Math.floor((B.t[1]-270-260)/(rh+(FLR.grup?6:0)))),n=Math.max(1,Math.ceil(ps.length/per)),k=B.iki?(B.k?n:Math.ceil(n/2)):n;return ' · yaklaşık '+n+' sayfa'+(B.iki?' ('+k+' A4 kâğıt)':'')})():'');
   if(!ps.length||!flrTurler().length){el.innerHTML='<p class="muted">Önizleme için ürün ve fiyat türü seçin.</p>';return}
-  const say=await flrCiz(ps.slice(0,20));if(k!==FLR_ON)return;el.innerHTML='';const im=new Image();im.alt='İlk sayfa önizlemesi';im.style.cssText='width:100%;max-width:560px;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.12);display:block;margin:auto';im.src=say[0].toDataURL('image/jpeg',.8);el.appendChild(im)}
+  const say=flrKagit(await flrCiz(ps.slice(0,40))).map(k=>k.cv);if(k!==FLR_ON)return;el.innerHTML='';const im=new Image();im.alt='İlk sayfa önizlemesi';im.style.cssText='width:100%;max-width:'+(flrBoy().mm[0]>flrBoy().mm[1]?'820':'560')+'px;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.12);display:block;margin:auto';im.src=say[0].toDataURL('image/jpeg',.8);el.appendChild(im)}
 let FLR_T=0;const flrTetik=()=>{flrKaydet();clearTimeout(FLR_T);FLR_T=setTimeout(flrOnizle,350)};
 const flrKayitlar=()=>{try{return JSON.parse(localStorage.getItem('marifa.renkliListeler')||'{}')||{}}catch(e){return {}}};
 const flrKayitYaz=o=>{try{localStorage.setItem('marifa.renkliListeler',JSON.stringify(o))}catch(e){toast('Bu cihazda kaydedilemedi.',1)}};
@@ -8227,6 +8238,7 @@ V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat lis
   ${kay.length?`<div class="bar" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="flrKayit" style="flex:1;min-width:160px"><option value="">Kayıtlı listeler…</option>${kay.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button type="button" class="btn s d" data-a="flrKayitSil">Sil</button></div>`:''}
   <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
    <div>
+    <label class="field"><span>Kâğıt boyutu</span><select id="flrBoy">${Object.entries(FLR_BOY).map(([k,b])=>`<option value="${k}" ${FLR.boy===k?'selected':''}>${b.ad}</option>`).join('')}</select></label>
     <label class="field"><span>Ürün adında geçen (virgülle birden çok)</span><input id="flrQ" value="${esc(FLR.q)}" placeholder="ör. alez, yastık"></label>
     <label class="field"><span>Kategori</span><select id="flrKat"><option value="">Tümü</option>${kat.map(k=>`<option ${FLR.kat===k?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
     <label class="field"><span>Marka</span><select id="flrMarka"><option value="">Tümü</option>${mk.map(k=>`<option ${FLR.marka===k?'selected':''}>${esc(k)}</option>`).join('')}<option value="-" ${FLR.marka==='-'?'selected':''}>Markasız ürünler</option></select></label>
@@ -8252,7 +8264,7 @@ V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat lis
   <div class="acts" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn p" data-a="flrYaz">🖨 Yazdır</button><button type="button" class="btn" data-a="flrPdf">PDF indir</button>${navigator.share?'<button type="button" class="btn" data-a="flrPaylas">Paylaş</button>':''}<button type="button" class="btn s" data-a="flrKayitEkle">Bu ayarları kaydet</button><button type="button" class="btn s" data-a="flrSifirla">Sıfırla</button></div>
   <h3 style="margin-top:16px">Önizleme (ilk sayfa)</h3><div id="flrOn"><p class="muted">Hazırlanıyor…</p></div></div>`};
 const r72=render;render=function(...a){const s=r72.apply(this,a);setTimeout(()=>{const k=$('#flrQ');if(!k||k.dataset.b)return;k.dataset.b=1;
-  const txt={flrQ:'q',flrBaslik:'baslik',flrAlt:'alt',flrQr:'qr',flrInd:'ind'},sel={flrKat:'kat',flrMarka:'marka',flrSira:'sira'},cb={flrStok:'stok',flrYuv:'yuv',flrFoto:'foto',flrBc:'bc',flrGrup:'grup',flrKdv:'kdv'};
+  const txt={flrQ:'q',flrBaslik:'baslik',flrAlt:'alt',flrQr:'qr',flrInd:'ind'},sel={flrKat:'kat',flrMarka:'marka',flrSira:'sira',flrBoy:'boy'},cb={flrStok:'stok',flrYuv:'yuv',flrFoto:'foto',flrBc:'bc',flrGrup:'grup',flrKdv:'kdv'};
   for(const [id,f] of Object.entries(txt))$('#'+id)?.addEventListener('input',e=>{FLR[f]=f==='ind'?Math.max(0,Math.min(90,parseInt(e.target.value,10)||0)):e.target.value;flrTetik()});
   for(const [id,f] of Object.entries(sel))$('#'+id)?.addEventListener('change',e=>{FLR[f]=e.target.value;flrTetik()});
   for(const [id,f] of Object.entries(cb))$('#'+id)?.addEventListener('change',e=>{FLR[f]=e.target.checked;flrTetik()});
