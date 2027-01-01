@@ -30,13 +30,17 @@ async def senaryo(b):
     kirmizi = await E("(async()=>{const s=await __x.flr.ciz(__x.flr.urun());const d=s[0].getContext('2d').getImageData(96,82,380,150).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>120&&d[i+1]<60&&d[i+2]<70)n++;return n})()")
     bekle(kirmizi == 0, f'sayfa başında markasız ürün logosu değil mağaza adı var ({kirmizi})')
     open('/tmp/flr_s1.png', 'wb').write(base64.b64decode(cv[1].split(',')[1])); bekle(cv[0] == 1, 'tek sayfa')
-    for boy, beklenen in [('a4', [210, 297]), ('a4y', [297, 210]), ('a5', [148, 210]), ('a4x2', [297, 210]), ('a4x2k', [297, 210]), ('a3', [297, 420]), ('a4d2', [210, 297]), ('a4d2k', [210, 297])]:
+    for boy, beklenen in [('a4', [210, 297]), ('a4y', [297, 210]), ('a5', [148, 210]), ('a4x2', [297, 210]), ('a4x2k', [297, 210]), ('a3', [297, 420]), ('a4d2', [210, 297]), ('a4d2k', [210, 297]), ('a4s2', [210, 297])]:
         r = await E(f"(async()=>{{__x.flr.set({{q:'alez',boy:'{boy}',foto:true,ind:10,bc:true,qr:'https://ornek.com'}});const s=await __x.flr.ciz(__x.flr.urun());const k=__x.flr.kagit(s);const ab=await __x.flr.pdf(s);return [k.length,k[0].w,k[0].h,k[0].cv.width,k[0].cv.height,ab.byteLength,k[0].cv.toDataURL('image/jpeg',.7)]}})()")
         bekle([r[1], r[2]] == beklenen and r[5] > 5000, f'{boy}: kâğıt {r[1]}×{r[2]} mm, {r[0]} sayfa, tuval {r[3]}×{r[4]}, PDF {r[5]//1024} KB')
         if boy in ('a4x2k', 'a4y', 'a5', 'a4d2k'): open(f'/tmp/flr_{boy}.jpg', 'wb').write(base64.b64decode(r[6].split(',')[1]))
     await E("__x.flr.set({q:'alez',boy:'a4'})")
     cok = await E("(async()=>{const P=__x.put;for(let i=0;i<30;i++)await P('products','ax'+i,{name:'Deneme alez '+i,priceK:10000+i*100});__x.flr.set({q:'alez',foto:false});return (await __x.flr.ciz(__x.flr.urun())).length})()")
     bekle(cok >= 2, f'çok ürün birden çok sayfa ({cok})')
+    r = await E("(async()=>{__x.flr.set({q:'alez',boy:'a4s2',foto:true,grup:true});const s=await __x.flr.ciz(__x.flr.urun());const k=__x.flr.kagit(s);return [s.length,k.length,k[0].cv.toDataURL('image/jpeg',.7)]})()")
+    bekle(r[1] == (r[0] + 1) // 2 and r[0] >= 2, f'2 sütun: {r[0]} sütun {r[1]} A4 sayfaya devam ederek dizildi')
+    open('/tmp/flr_a4s2.jpg', 'wb').write(base64.b64decode(r[2].split(',')[1]))
+    await E("__x.flr.set({q:'alez',boy:'a4'})")
     await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1000)
     # kategori ekranı
     await E("__x.put('products','kx1',{name:'Pamuklu havlu 50x90',priceK:12000,cat:'Diğer'})"); await pg.wait_for_timeout(300)
