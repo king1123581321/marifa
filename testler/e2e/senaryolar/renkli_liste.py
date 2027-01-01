@@ -27,6 +27,8 @@ async def senaryo(b):
     bekle(await E("__x.flr.ind(64990)") == 58400, 'indirim kuruşta, tam liraya yuvarlandı (649,90 → 584)')
     # sayfa görüntüsü ve PDF
     cv = await E("(async()=>{__x.flr.set({q:'alez',ind:10,qr:'https://ornek.com',grup:true,foto:true,bc:true});const s=await __x.flr.ciz(__x.flr.urun());return [s.length,s[0].toDataURL('image/png')]})()")
+    kirmizi = await E("(async()=>{const s=await __x.flr.ciz(__x.flr.urun());const d=s[0].getContext('2d').getImageData(96,82,380,150).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>120&&d[i+1]<60&&d[i+2]<70)n++;return n})()")
+    bekle(kirmizi == 0, f'sayfa başında markasız ürün logosu değil mağaza adı var ({kirmizi})')
     open('/tmp/flr_s1.png', 'wb').write(base64.b64decode(cv[1].split(',')[1])); bekle(cv[0] == 1, 'tek sayfa')
     cok = await E("(async()=>{const P=__x.put;for(let i=0;i<30;i++)await P('products','ax'+i,{name:'Deneme alez '+i,priceK:10000+i*100});__x.flr.set({q:'alez',foto:false});return (await __x.flr.ciz(__x.flr.urun())).length})()")
     bekle(cok >= 2, f'çok ürün birden çok sayfa ({cok})')

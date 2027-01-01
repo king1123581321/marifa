@@ -32,13 +32,14 @@ const flrMagazaAdi=()=>String(SET().sepetMagaza||SET().name||'MARİFA').trim()||
 const flrBaslik=()=>String(FLR.baslik||'').trim()||((FLR.q?FLR.q.trim().replace(/^./,c=>c.toLocaleUpperCase('tr'))+' ':FLR.kat?FLR.kat+' ':'')+'Fiyat Listesi');
 async function flrResim(src){if(!src)return null;return await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src})}
 const flrMagazaLogo=()=>flrResim(S.media&&S.media['magaza-logo']&&S.media['magaza-logo'].img);
+const flrBaslikLogo=()=>flrResim(S.media&&S.media['baslik-logo']&&S.media['baslik-logo'].img);
 function flrSigdir(x,img,X,Y,w,h){const o=Math.min(w/img.width,h/img.height),iw=img.width*o,ih=img.height*o;x.drawImage(img,X+(w-iw)/2,Y+(h-ih)/2,iw,ih)}
 function flrKisalt(x,t,w){t=String(t||'');if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
 function flrAralikli(x,t,cx,y,ls){const ch=[...t],w=ch.reduce((s,c)=>s+x.measureText(c).width,0)+ls*(ch.length-1);let px=cx-w/2;x.textAlign='left';for(const c of ch){x.fillText(c,px,y);px+=x.measureText(c).width+ls}x.textAlign='center'}
 function flrYaziLogo(x,ad,X,Y,w,h,renk){x.save();x.fillStyle=renk||FLR_RENK.ink;let fs=Math.min(h*.5,60);x.font=`700 ${fs}px ${SE_SERIF}`;const ls=()=>fs*.12;const gen=()=>[...ad].reduce((s,c)=>s+x.measureText(c).width,0)+ls()*(ad.length-1);
   while(fs>14&&gen()>w*.9){fs-=2;x.font=`700 ${fs}px ${SE_SERIF}`}x.textBaseline='middle';flrAralikli(x,ad,X+w/2,Y+h/2,ls());x.restore()}
 /* Tüm sayfaları tuvale çizer. Dönen: canvas dizisi (A4, 200 dpi). */
-async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),C=FLR_RENK;
+async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await flrMagazaLogo(),bLogo=await flrBaslikLogo(),C=FLR_RENK;
   const logolar=new Map();for(const p of ps){const m=String(p.marka||'').trim();if(m&&!logolar.has(m))logolar.set(m,await seLogo(m))}
   const foto=new Map();if(FLR.foto)for(const p of ps){const s=photo(p.id);if(s)foto.set(p.id,await flrResim(s))}
   let qr=null;if(String(FLR.qr||'').trim()){try{qr=await qrCanvas(String(FLR.qr).trim(),260)}catch(e){}}
@@ -48,7 +49,7 @@ async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await fl
     x.fillStyle=C.zemin;x.fillRect(0,0,flrW,flrH);x.strokeStyle=C.altin;x.lineWidth=4;x.strokeRect(40,40,flrW-80,flrH-80);x.lineWidth=1.5;x.strokeRect(54,54,flrW-108,flrH-108);
     const ilk=!sayfalar.length,hh=ilk?300:170;
     // başlık bandı
-    if(mLogo)flrSigdir(x,mLogo,M,82,ilk?360:260,ilk?150:90);else flrYaziLogo(x,mAd,M,82,ilk?360:260,ilk?150:90);
+    if(bLogo)flrSigdir(x,bLogo,M,82,ilk?380:260,ilk?150:90);else{flrYaziLogo(x,mAd,M,ilk?92:82,ilk?380:260,ilk?110:90);if(ilk){x.strokeStyle=C.altin;x.lineWidth=2;x.beginPath();x.moveTo(M+40,208);x.lineTo(M+340,208);x.stroke();x.fillStyle=C.gri;x.font=`600 20px ${SE_SANS}`;x.textBaseline='middle';flrAralikli(x,'EV TEKSTİLİ · ZÜCCACİYE',M+190,232,3);x.textBaseline='alphabetic'}}
     x.fillStyle=C.ink;x.textAlign='right';x.font=`700 ${ilk?64:44}px ${SE_SERIF}`;x.fillText(flrKisalt(x,flrBaslik(),flrW-2*M-420),flrW-M,ilk?150:125);
     x.font=`500 28px ${SE_SANS}`;x.fillStyle=C.gri;const alt=[String(FLR.alt||'').trim(),tarih].filter(Boolean).join(' · ');x.fillText(flrKisalt(x,alt,flrW-2*M-420),flrW-M,ilk?200:165);
     if(ilk&&(parseInt(FLR.ind,10)||0)>0){x.fillStyle=C.vurgu;x.font=`800 34px ${SE_SANS}`;x.fillText('Kampanya: %'+(parseInt(FLR.ind,10))+' indirimli fiyatlar',flrW-M,250)}
@@ -59,8 +60,8 @@ async function flrCiz(ps){const ts=flrTurler(),mAd=flrMagazaAdi(),mLogo=await fl
     y+=46;sayfalar.push(cv)};
   const altSinir=flrH-270;yeni();let grup=null,sira=0;
   for(const p of ps){const m=String(p.marka||'').trim();
-    if(FLR.grup&&m!==grup){grup=m;if(y+64+RH>altSinir)yeni();x.fillStyle=C.serit;x.fillRect(M,y+8,flrW-2*M,52);x.fillStyle=C.ink;x.font=`700 30px ${SE_SERIF}`;x.textAlign='left';x.fillText((m||mAd).toLocaleUpperCase('tr'),M+18,y+45);y+=68}
-    if(y+RH>altSinir){yeni();if(FLR.grup){x.fillStyle=C.serit;x.fillRect(M,y+8,flrW-2*M,52);x.fillStyle=C.ink;x.font=`700 30px ${SE_SERIF}`;x.textAlign='left';x.fillText((m||mAd).toLocaleUpperCase('tr')+' (devam)',M+18,y+45);y+=68}}
+    if(FLR.grup&&m!==grup){grup=m;if(y+64+RH>altSinir)yeni();x.fillStyle=C.serit;x.fillRect(M,y+8,flrW-2*M,52);x.fillStyle=C.ink;x.font=`700 30px ${SE_SERIF}`;x.textAlign='left';x.fillText((m||'Diğer ürünler').toLocaleUpperCase('tr'),M+18,y+45);y+=68}
+    if(y+RH>altSinir){yeni();if(FLR.grup){x.fillStyle=C.serit;x.fillRect(M,y+8,flrW-2*M,52);x.fillStyle=C.ink;x.font=`700 30px ${SE_SERIF}`;x.textAlign='left';x.fillText((m||'Diğer ürünler').toLocaleUpperCase('tr')+' (devam)',M+18,y+45);y+=68}}
     // satır kartı
     x.fillStyle=sira++%2?C.kart:'#FBF7EF';x.fillRect(M,y,flrW-2*M,RH-10);x.strokeStyle=C.cizgi;x.lineWidth=1.5;x.strokeRect(M,y,flrW-2*M,RH-10);
     // logo
@@ -110,7 +111,7 @@ const flrKayitYaz=o=>{try{localStorage.setItem('marifa.renkliListeler',JSON.stri
 V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat listesi alınamaz.</p></div>';
   const kat=[...new Set(vals('products').map(p=>p.cat||'Diğer'))].sort((a,b)=>a.localeCompare(b,'tr'));
   const mk=[...new Set(vals('products').map(p=>String(p.marka||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
-  const kay=Object.keys(flrKayitlar()),ml=S.media&&S.media['magaza-logo']&&S.media['magaza-logo'].img;
+  const kay=Object.keys(flrKayitlar()),ml=S.media&&S.media['magaza-logo']&&S.media['magaza-logo'].img,bl=S.media&&S.media['baslik-logo']&&S.media['baslik-logo'].img;
   const chk=(id,v,t)=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="${id}" ${v?'checked':''}> ${t}</label>`;
   return `<div class="card"><h2>Renkli fiyat listesi</h2><p class="muted">A4, renkli ve marka logolu liste. Logosu olmayan ürünlerde mağaza logosu basılır. Maliyet ve stok adedi yazılmaz.</p>
   ${kay.length?`<div class="bar" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="flrKayit" style="flex:1;min-width:160px"><option value="">Kayıtlı listeler…</option>${kay.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button type="button" class="btn s d" data-a="flrKayitSil">Sil</button></div>`:''}
@@ -130,10 +131,13 @@ V.renkliliste=()=>{if(!FL_IZIN())return '<div class="card"><p>Bu rolde fiyat lis
     ${chk('flrFoto',FLR.foto,'Ürün fotoğrafı')}${chk('flrBc',FLR.bc,'Barkod numarası')}${chk('flrGrup',FLR.grup,'Markaya göre grupla')}${chk('flrKdv',FLR.kdv,'“Fiyatlarımıza KDV dahildir” notu')}
     <label class="field"><span>QR kod bağlantısı (isteğe bağlı: site, WhatsApp, Instagram)</span><input id="flrQr" value="${esc(FLR.qr)}" placeholder="https://…" inputmode="url"></label>
    </div></div>
+  <div class="row" style="margin:8px 0"><div style="width:120px;height:56px;display:flex;align-items:center;justify-content:center;background:#f4efe6;border-radius:8px;flex:none">${bl?`<img src="${esc(bl)}" alt="Sayfa başı logosu" style="max-width:110px;max-height:48px">`:`<b style="font-family:Georgia,serif;letter-spacing:.12em">${esc(flrMagazaAdi())}</b>`}</div>
+   <div class="m"><div class="t">Sayfa başı logosu</div><div class="d">Her sayfanın başında hep bu çıkar. Yüklenmezse “${esc(flrMagazaAdi())}” yazısı basılır.</div></div>
+   ${ADMIN?`<div class="bar" style="gap:6px"><button type="button" class="btn s" data-a="flrBLogo">${bl?'Değiştir':'Yükle'}</button>${bl?'<button type="button" class="btn s d" data-a="flrBLogoSil">Kaldır</button>':''}</div>`:''}</div>
   <div class="row" style="margin:8px 0"><div style="width:120px;height:56px;display:flex;align-items:center;justify-content:center;background:#f4efe6;border-radius:8px;flex:none">${ml?`<img src="${esc(ml)}" alt="Mağaza logosu" style="max-width:110px;max-height:48px">`:`<b style="font-family:Georgia,serif;letter-spacing:.12em">${esc(flrMagazaAdi())}</b>`}</div>
-   <div class="m"><div class="t">Mağaza logosu</div><div class="d">Logosu olmayan markalarda ve sayfa başında kullanılır. Marka logoları: <a href="#markalogo">Marka logoları</a></div></div>
+   <div class="m"><div class="t">Markasız ürünlerin logosu</div><div class="d">Markası ya da marka logosu olmayan satırlarda çıkar; yoksa mağaza adı yazılır. Ürünlere marka vermek için: <a href="#markalogo">Marka logoları › Ürünlere ata</a></div></div>
    ${ADMIN?`<div class="bar" style="gap:6px"><button type="button" class="btn s" data-a="flrMLogo">${ml?'Değiştir':'Yükle'}</button>${ml?'<button type="button" class="btn s d" data-a="flrMLogoSil">Kaldır</button>':''}</div>`:''}</div>
-  <input type="file" id="flrMIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>
+  <input type="file" id="flrBIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden><input type="file" id="flrMIn" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>
   <p class="muted" id="flrSay"></p>
   <div class="acts" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn p" data-a="flrYaz">🖨 Yazdır</button><button type="button" class="btn" data-a="flrPdf">PDF indir</button>${navigator.share?'<button type="button" class="btn" data-a="flrPaylas">Paylaş</button>':''}<button type="button" class="btn s" data-a="flrKayitEkle">Bu ayarları kaydet</button><button type="button" class="btn s" data-a="flrSifirla">Sıfırla</button></div>
   <h3 style="margin-top:16px">Önizleme (ilk sayfa)</h3><div id="flrOn"><p class="muted">Hazırlanıyor…</p></div></div>`};
@@ -145,9 +149,12 @@ const r72=render;render=function(...a){const s=r72.apply(this,a);setTimeout(()=>
   document.querySelectorAll('[data-flr-tur]').forEach(i=>i.addEventListener('change',()=>{FLR.tur=[...document.querySelectorAll('[data-flr-tur]:checked')].map(x=>x.dataset.flrTur);flrTetik()}));
   $('#flrKayit')?.addEventListener('change',e=>{const o=flrKayitlar()[e.target.value];if(!o)return;FLR={...FLR_VARS,...o};flrKaydet();render()});
   $('#flrMIn')?.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!ADMIN)return;try{const img=await seLogoHazirla(f);await put('media','magaza-logo',{img,at:nowISO()});audit('Mağaza logosu yüklendi','Fiyat listesi/etiket');toast('Mağaza logosu kaydedildi');render()}catch(x){toast(x&&x.message==='büyük'?'Dosya 3 MB’tan büyük.':'Logo işlenemedi.',1)}});
+  $('#flrBIn')?.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!ADMIN)return;try{const img=await seLogoHazirla(f);await put('media','baslik-logo',{img,at:nowISO()});audit('Sayfa başı logosu yüklendi','Renkli fiyat listesi');toast('Logo kaydedildi');render()}catch(x){toast(x&&x.message==='büyük'?'Dosya 3 MB’tan büyük.':'Logo işlenemedi.',1)}});
   flrOnizle()},0);return s};
+A.flrBLogo=()=>{if(ADMIN)$('#flrBIn')?.click()};
+A.flrBLogoSil=async()=>{if(!ADMIN)return;if(!await ask('Sayfa başı logosu kaldırılsın mı? Yerine mağaza adı yazılır.','Kaldır',1))return;await del('media','baslik-logo');audit('Sayfa başı logosu kaldırıldı','');render()};
 A.flrMLogo=()=>{if(ADMIN)$('#flrMIn')?.click()};
-A.flrMLogoSil=async()=>{if(!ADMIN)return;if(!await ask('Mağaza logosu kaldırılsın mı? Yerine mağaza adı yazılır.','Kaldır',1))return;await del('media','magaza-logo');audit('Mağaza logosu kaldırıldı','');render()};
+A.flrMLogoSil=async()=>{if(!ADMIN)return;if(!await ask('Markasız ürünlerin logosu kaldırılsın mı? Yerine mağaza adı yazılır.','Kaldır',1))return;await del('media','magaza-logo');audit('Mağaza logosu kaldırıldı','');render()};
 A.flrKayitEkle=()=>{sheet('Liste ayarlarını kaydet',`<label class="field"><span>Ad</span><input name="ad" required maxlength="40" value="${esc(flrBaslik())}"></label><p class="muted">Bu cihazda saklanır; sonra tek dokunuşla aynı listeyi alırsınız.</p>`,'Kaydet',f=>{const ad=String(f.ad||'').trim().slice(0,40);if(!ad)return false;const o=flrKayitlar();o[ad]={...FLR};flrKayitYaz(o);toast('Kaydedildi');setTimeout(render,0)})};
 A.flrKayitSil=async()=>{const v=$('#flrKayit')?.value;if(!v)return toast('Önce kayıtlı listeyi seçin.',1);if(!await ask(v+' silinsin mi?','Sil',1))return;const o=flrKayitlar();delete o[v];flrKayitYaz(o);render()};
 A.flrSifirla=()=>{FLR={...FLR_VARS};flrKaydet();render()};
