@@ -14,7 +14,7 @@ async def senaryo(b):
     d = await dl.value; data = open(await d.path(), 'rb').read()
     z = zipfile.ZipFile(io.BytesIO(data)); xml = ''.join(z.read(f).decode('utf8', 'ignore') for f in z.namelist() if f.endswith('.xml'))
     bekle(d.suggested_filename.startswith('MARIFA_FiyatListesi') and d.suggested_filename.endswith('.xlsx'), f'Excel indi: {d.suggested_filename}')
-    bekle('Perakende fiyatı' in xml and 'Maliyet' not in xml and 'Stok' not in xml, 'Excel: fiyat var, maliyet/stok yok')
+    bekle('Peşin satış fiyatı' in xml and 'Maliyet' not in xml and 'Stok' not in xml, 'Excel: fiyat var, maliyet/stok yok')
     kat = await E("Object.values(__x.S.products)[0].cat")
     await pg.select_option('#flKat', kat); await pg.wait_for_timeout(200)
     n2 = int(re.search(r'(\d+)', await pg.locator('#flSay').inner_text()).group(1))

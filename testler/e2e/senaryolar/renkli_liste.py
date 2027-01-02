@@ -17,9 +17,12 @@ async def senaryo(b):
     im = Image.new('RGBA', (500, 160), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rectangle((20, 40, 480, 120), fill=(140, 30, 40, 255))
     lp = _o.path.join(E2E_DIR, 'lg.png'); im.save(lp)
     await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1200)
+    bekle(await pg.locator('#flrBaslik').is_hidden() and await pg.locator('[data-a=flrYaz]').is_visible(), 'az kullanılan ayarlar kapalı, Yazdır görünür')
+    await E("document.querySelectorAll('details.flrD').forEach(d=>d.open=true)"); await pg.wait_for_timeout(200)
     async with pg.expect_file_chooser() as fc: await pg.click('[data-a=flrMLogo]')
     await (await fc.value).set_files(lp); await pg.wait_for_timeout(1500)
     bekle(await E("!!__x.S.media['magaza-logo']"), 'mağaza logosu yüklendi')
+    bekle(await E("document.querySelectorAll('details.flrD[open]').length") == 4, 'açık bölümler yenilemede açık kaldı')
     await pg.fill('#flrQ', 'alez'); await pg.wait_for_timeout(1500)
     bekle('3 ürün' in await pg.locator('#flrSay').inner_text(), 'alez araması 3 ürün buldu')
     bekle(await pg.locator('#flrOn img').count() == 1, 'önizleme çizildi')
@@ -41,6 +44,30 @@ async def senaryo(b):
     bekle(r[1] == (r[0] + 1) // 2 and r[0] >= 2, f'2 sütun: {r[0]} sütun {r[1]} A4 sayfaya devam ederek dizildi')
     open('/tmp/flr_a4s2.jpg', 'wb').write(base64.b64decode(r[2].split(',')[1]))
     await E("__x.flr.set({q:'alez',boy:'a4'})")
+    # fotoğrafsız satırda boş kutu yok, barkod hiçbir düzende kısaltılmaz
+    await E("""(async()=>{const P=__x.put,N=[['MSN MİCROSOFT YORGAN TK','Maisonette'],['MSN YORGAN 155X215 BAMBU CLASSI','Maisonette'],['MSN YORGAN 195X215 PMK CLASIC 950 GR','Maisonette'],['MSN BAMBU YORGAN TK 155X215','Maisonette'],['MSN PAMUK YORGAN ÇK 195X215','Maisonette'],['ÖZDİLEK YORGAN RANFORCE TK','Özdilek'],['ÖZDİLEK YÜN YORGAN ÇK','Özdilek']];
+      for(let i=0;i<N.length;i++)await P('products','yg'+i,{name:N[i][0],marka:N[i][1],priceK:91000+i*50000,bc:'869996500012'+i,color:i==3?'Beyaz':'',size:i==3?'155x215':''})})()""")
+    CIZ = """(async o=>{__x.flr.set({q:'yorgan',grup:true,foto:true,bc:true,tur:['p'],ind:0,...o});const T=CanvasRenderingContext2D.prototype,ft=T.fillText,fr=T.fillRect,y=[];let kutu=0;T.fillText=function(t,...a){y.push(String(t));return ft.call(this,t,...a)};T.fillRect=function(...a){if(String(this.fillStyle).toLowerCase()==='#efe8da')kutu++;return fr.apply(this,a)};
+      try{const ps=__x.flr.urun(),s=await __x.flr.ciz(ps),k=__x.flr.kagit(s);return {eksik:ps.filter(p=>p.bc&&!y.some(t=>t.endsWith(p.bc))).map(p=>p.bc),kisa:y.filter(t=>t.includes('…')),kutu,yazi:y,bas:y.includes('PEŞİN SATIŞ FİYATI'),img:k[0].cv.toDataURL('image/png')}}finally{T.fillText=ft;T.fillRect=fr}})"""
+    for boy in ['a4', 'a4y', 'a5', 'a4d2', 'a4s2', 'a3']:
+        r = await E(f"{CIZ}({{boy:'{boy}'}})"); bekle(not r['eksik'] and r['kutu'] == 0 and r['bas'], f"{boy}: barkodlar tam, boş kutu yok; kısalan: {r['kisa']}")
+        open(f'{E2E_DIR}/yorgan_{boy}.png', 'wb').write(base64.b64decode(r['img'].split(',')[1]))
+    await E("(async()=>{const c=document.createElement('canvas');c.width=c.height=200;const x=c.getContext('2d');x.fillStyle='#3a7';x.fillRect(0,0,200,200);for(const i of [1,3])await __x.put('photos','yg'+i,{img:c.toDataURL('image/jpeg')})})()"); await pg.wait_for_timeout(500)
+    r = await E(f"{CIZ}({{boy:'a4s2'}})"); bekle(not r['eksik'] and r['kutu'] == 0 and not any('MSN' in k for k in r['kisa']), f"fotoğraflı ve fotoğrafsız karışık: barkodlar tam; kısalan: {r['kisa']}")
+    open(f'{E2E_DIR}/yorgan_foto.png', 'wb').write(base64.b64decode(r['img'].split(',')[1]))
+    for t in ("['p','w']", "['p','w','s']"):
+        r = await E(f"{CIZ}({{boy:'a4s2',tur:{t}}})"); bekle(not r['eksik'], f'{t} sütunlarında barkodlar tam: {r["eksik"]}')
+    # Instagram simgesi (deneme görseli) hesap adının yanında
+    r = await E(f"{CIZ}({{boy:'a4',igAd:'marifa_deneme'}})"); y0 = r['yazi']; bekle(any('Instagram @marifa_deneme' in t for t in y0), 'simge yokken yazıyla')
+    ip = _o.path.join(E2E_DIR, 'ig.png'); Image.new('RGBA', (200, 200), (20, 90, 200, 255)).save(ip)
+    await pg.goto(U + '#yeniurunler'); await pg.wait_for_timeout(500); await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1000)
+    async with pg.expect_file_chooser() as fc: await pg.click('[data-a=flrILogo]')
+    await (await fc.value).set_files(ip); await pg.wait_for_timeout(1500)
+    await E("__x.put('settings','main',{...__x.S.settings.main,phone:'0532 111 22 33',kayitQr:'https://ornek.com/basvuru.html#k=abc'})"); await pg.wait_for_timeout(400)
+    for boy in ['a4', 'a5', 'a4s2', 'a4d2']:
+        r = await E(f"{CIZ}({{boy:'{boy}',igAd:'marifa_deneme'}})"); bekle('@marifa_deneme' in r['yazi'] and not any('Instagram @' in t for t in r['yazi']), f'{boy}: simge + tam hesap adı')
+        open(f'{E2E_DIR}/ig_{boy}.png', 'wb').write(base64.b64decode(r['img'].split(',')[1]))
+    await E("__x.flr.set({q:'alez',boy:'a4',tur:['p']})")
     await pg.goto(U + '#renkliliste'); await pg.wait_for_timeout(1000)
     # kategori ekranı
     await E("__x.put('products','kx1',{name:'Pamuklu havlu 50x90',priceK:12000,cat:'Diğer'})"); await pg.wait_for_timeout(300)

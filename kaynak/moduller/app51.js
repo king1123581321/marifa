@@ -1,11 +1,11 @@
 /* ================= Modül 68 — Fiyat listesi indir (PDF / Excel) =================
    - Ürünler › "Fiyat listesi" (bilgisayarda araç satırında, telefonda Diğer araçlar içinde).
-   - Seçenekler: kategori, fiyat türleri (perakende; toptan; site), yalnızca stoktakiler, sıralama.
+   - Seçenekler: kategori, fiyat türleri (peşin satış; toptan; site), yalnızca stoktakiler, sıralama.
    - Maliyet, kâr, stok adedi hiçbir rolde yazılmaz. Terzi (fiyat izni yoksa) ve müşteri ekranı göremez.
    - Tutarlar kuruştan TL'ye yalnızca yazarken çevrilir; metre ürünlerde fiyat metre başıdır. */
 UI.flKat=UI.flKat||'';UI.flTur=UI.flTur||['p'];UI.flStok=!!UI.flStok;UI.flSira=UI.flSira||'kat';
 const FL_IZIN=()=>!['screen'].includes(ROLE)&&(ROLE!=='tailor'||!!SET().tailorPrice);
-const FL_TUR=[['p','Perakende fiyatı','priceK'],['w','Toptan fiyatı','whPriceK'],['s','Site fiyatı','webPriceK']];
+const FL_TUR=[['p','Peşin satış fiyatı','priceK'],['w','Toptan fiyatı','whPriceK'],['s','Site fiyatı','webPriceK']];
 function flUrunler(){const c=calc();let ps=vals('products').filter(p=>!p.arsiv&&!p.gizli&&(p.priceK||0)>0);
   if(UI.flKat)ps=ps.filter(p=>(p.cat||'Diğer')===UI.flKat);
   if(UI.flStok)ps=ps.filter(p=>(c.st[p.id]??0)>0);
